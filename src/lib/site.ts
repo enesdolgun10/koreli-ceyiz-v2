@@ -25,3 +25,9 @@ export const navLinks = [
   { href: "/hakkimizda", label: "Hakkımızda" },
   { href: "/iletisim", label: "İletişim" },
 ] as const;
+
+export const legalLinks = [
+  { href: "/teslimat-ve-iade", label: "Teslimat ve iade" },
+  { href: "/mesafeli-satis-sozlesmesi", label: "Mesafeli satış sözleşmesi" },
+  { href: "/gizlilik", label: "Gizlilik ve kişisel veriler" },
+] as const;

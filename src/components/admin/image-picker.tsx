@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crop, ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import { cropAndUpload, preparePhoto, releasePhoto, type CropArea, type PreparedPhoto } from "@/lib/admin/process-image";
@@ -15,17 +15,22 @@ type Props = {
   onChange: (update: (current: string[]) => string[]) => void;
   onBusy: (busy: boolean) => void;
   error?: string;
+  /** Fotoğraf yokken sitede yerine görünen: kırpılıp kalıcı yapılabilir. */
+  fallback?: string | null;
 };
+
+/** Yeni seçilen dosya ya da depodaki kayıtlı fotoğrafın yolu. */
+type Job = File | string;
 
 // Bundan dar fotoğraf ürün sayfasında bulanık görünür.
 const SHARP_WIDTH = 600;
 
-/** Fotoğraf seç, ışığını düzelt, 3:4 kırp, küçült, yükle. Birden çok seçilirse sırayla kırpılır. */
-export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Props) {
+/** Fotoğraf seç, ışığını düzelt, 3:4 kırp, küçült, yükle. Birden çok seçilirse sırayla kırpılır. Kayıtlı fotoğraf da yeniden kırpılır. */
+export function ImagePicker({ folder, images, max, onChange, onBusy, error, fallback }: Props) {
   const notify = useNotify();
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [queue, setQueue] = useState<File[]>([]);
+  const [queue, setQueue] = useState<Job[]>([]);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [enhanced, setEnhanced] = useState(true);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -33,11 +38,13 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
   const [area, setArea] = useState<CropArea | null>(null);
   const [uploading, setUploading] = useState(false);
   const current = queue[0];
+  const recrop = typeof current === "string";
   const source = photo && (enhanced ? photo.enhanced : photo.original);
 
   useEffect(() => {
     if (!current) {
       dialog.current?.close();
+      onBusy(false);
       return;
     }
     let active = true;
@@ -49,13 +56,14 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
         setCrop({ x: 0, y: 0 });
         setZoom(1);
         setArea(null);
-        setEnhanced(true);
+        // Kayıtlı fotoğrafın ışığı yüklenirken düzeltilmiş olabilir; ikinci kez kendiliğinden düzeltme.
+        setEnhanced(typeof current !== "string");
         setPhoto(result);
         if (!dialog.current?.open) dialog.current?.showModal();
       },
       (reason: Error) => {
         if (!active) return;
-        notify("error", `${current.name}: ${reason.message}`);
+        notify("error", typeof current === "string" ? reason.message : `${current.name}: ${reason.message}`);
         setQueue((list) => list.slice(1));
       },
     );
@@ -65,7 +73,7 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
       setArea(null);
       if (prepared) releasePhoto(prepared);
     };
-  }, [current, notify]);
+  }, [current, notify, onBusy]);
 
   const pick = (files: FileList | null) => {
     const list = [...(files ?? [])];
@@ -77,17 +85,17 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
     }
     if (input.current) input.current.value = "";
   };
-  const finish = (rest: File[]) => {
-    setQueue(rest);
-    if (rest.length === 0) onBusy(false);
+  const recropStored = (ref: string) => {
+    setQueue([ref]);
+    onBusy(true);
   };
   const confirm = async () => {
     if (!source || !area) return;
     setUploading(true);
     try {
-      const path = await cropAndUpload(source, area, folder);
-      onChange((list) => (max === 1 ? [path] : [...list, path]));
-      finish(queue.slice(1));
+      const path = await cropAndUpload(source, area, folder, recrop);
+      onChange((list) => (max === 1 ? [path] : recrop ? list.map((ref) => (ref === current ? path : ref)) : [...list, path]));
+      setQueue(queue.slice(1));
     } catch (reason) {
       // Pencere açık kalır: kullanıcı aynı fotoğrafı yeniden deneyebilir.
       notify("error", reason instanceof Error ? reason.message : "Fotoğraf yüklenemedi.");
@@ -103,6 +111,7 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
     });
 
   const small = "grid size-10 place-items-center bg-white hover:text-kahve disabled:opacity-30";
+  const cropButton = "flex min-h-11 w-full items-center justify-center gap-2 border border-t-0 border-antrasit/15 bg-white text-[0.9375rem] hover:text-kahve disabled:opacity-50";
   return (
     <div>
       <ul className="flex flex-wrap gap-3">
@@ -127,8 +136,21 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
                 <X size={17} />
               </button>
             </div>
+            <button type="button" className={cropButton} disabled={!!current} aria-label={`${i + 1}. fotoğrafı kırp`} onClick={() => recropStored(image)}>
+              <Crop size={17} /> Kırp
+            </button>
           </li>
         ))}
+        {images.length === 0 && fallback && (
+          <li className="w-32">
+            <div className="relative aspect-3/4 bg-krem">
+              <Image src={imageUrl(fallback)} alt="Şu an sitede görünen ürün fotoğrafı" fill sizes="256px" className="object-cover" />
+            </div>
+            <button type="button" className={cropButton} disabled={!!current} aria-label="Ürün fotoğrafını kırpıp kapak yap" onClick={() => recropStored(fallback)}>
+              <Crop size={17} /> Kırp
+            </button>
+          </li>
+        )}
         {(images.length < max || max === 1) && (
           <li>
             <button
@@ -155,7 +177,7 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
         aria-label="Fotoğrafı kırp"
         onCancel={(event) => {
           event.preventDefault();
-          if (!uploading) finish(queue.slice(1));
+          if (!uploading) setQueue(queue.slice(1));
         }}
       >
         <p className="px-5 pt-5 font-medium">Fotoğrafı kadraja yerleştirin{queue.length > 1 && ` (${queue.length} fotoğraf kaldı)`}</p>
@@ -182,9 +204,10 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
               Bu bir ekran görüntüsüne benziyor. Kenarlarını ayıkladık ama galerideki asıl fotoğraf daha net görünür.
             </p>
           )}
+          {recrop && <p className="text-sm leading-relaxed text-gri">Sayfayı kaydedince çerçevenin dışında kalan kısım geri getirilemez.</p>}
           {area && area.width < SHARP_WIDTH && (
             <p role="status" className="bg-krem px-4 py-3 text-sm leading-relaxed">
-              Bu fotoğraf küçük, sitede bulanık görünür. Mümkünse telefonla yeniden çekin.
+              {recrop ? "Bu fotoğraf küçük. Yakınlaştırdıkça sitede daha bulanık görünür." : "Bu fotoğraf küçük, sitede bulanık görünür. Mümkünse telefonla yeniden çekin."}
             </p>
           )}
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
@@ -196,11 +219,11 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error }: Pr
             <input type="range" min={1} max={6} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="h-11 flex-1 accent-kahve" />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={uploading} className="dugme dugme-acik disabled:opacity-60" onClick={() => finish(queue.slice(1))}>
+            <button type="button" disabled={uploading} className="dugme dugme-acik disabled:opacity-60" onClick={() => setQueue(queue.slice(1))}>
               {queue.length > 1 ? "Bunu atla" : "Vazgeç"}
             </button>
             <button type="button" disabled={uploading || !source || !area} className="dugme disabled:opacity-60" onClick={confirm}>
-              {uploading ? "Yükleniyor…" : source ? "Kırp ve yükle" : "Hazırlanıyor…"}
+              {uploading ? "Yükleniyor…" : source ? (recrop ? "Kırp" : "Kırp ve yükle") : "Hazırlanıyor…"}
             </button>
           </div>
         </div>

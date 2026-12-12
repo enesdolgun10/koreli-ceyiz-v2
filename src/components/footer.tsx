@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCollections, getStoreHours } from "@/lib/catalog";
-import { navLinks, site } from "@/lib/site";
+import { legalLinks, navLinks, site } from "@/lib/site";
 import { whatsappLink } from "@/lib/whatsapp";
 
 const link = "inline-block py-1.5 text-keten/80 decoration-dashed underline-offset-4 hover:text-keten hover:underline";
@@ -9,7 +9,7 @@ export async function Footer() {
   const [collections, hours] = await Promise.all([getCollections(), getStoreHours()]);
   return (
     <footer className="overflow-clip bg-antrasit text-keten">
-      <div className="sayfa grid gap-12 pt-16 pb-12 text-[0.9375rem] sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.5fr] lg:pt-24">
+      <div className="sayfa grid gap-12 pt-16 pb-12 text-[0.9375rem] sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr_1.5fr] lg:pt-24">
         <div>
           <h2 className="mb-4 font-display text-2xl">Koleksiyonlar</h2>
           <ul className="gap-x-8 sm:columns-2">
@@ -47,6 +47,18 @@ export async function Footer() {
                 Facebook
               </a>
             </li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="mb-4 font-display text-2xl">Alışveriş</h2>
+          <ul>
+            {legalLinks.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={link}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
         <div>

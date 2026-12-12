@@ -6,6 +6,7 @@ import { useSelectedLayoutSegments } from "next/navigation";
 const links = [
   { href: "/admin", label: "Ürünler", segments: ["", "urun"] },
   { href: "/admin/kategoriler", label: "Kategoriler", segments: ["kategoriler", "kategori"] },
+  { href: "/admin/siparisler", label: "Siparişler", segments: ["siparisler", "siparis"] },
   { href: "/admin/ayarlar", label: "Ayarlar", segments: ["ayarlar"] },
 ];
 
@@ -13,7 +14,7 @@ export function AdminNav() {
   const current = useSelectedLayoutSegments()[0] ?? "";
   return (
     <nav aria-label="Yönetim menüsü">
-      <ul className="flex gap-6 text-[0.9375rem]">
+      <ul className="flex justify-between gap-3 text-[0.9375rem] sm:justify-start sm:gap-6">
         {links.map((link) => {
           const active = link.segments.includes(current);
           return (

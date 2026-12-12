@@ -14,6 +14,12 @@ export default async function AdminCategoryPage({ params }: PageProps<"/admin/ka
   const { data, error } = isNew ? { data: null, error: null } : await db.from("categories").select("*").eq("id", Number(raw)).maybeSingle();
   if (error) throw new Error(`Kategori okunamadı: ${error.message}`);
   if (!isNew && !data) notFound();
+  // Kapağı olmayan kategoride sitede bu fotoğraf görünür (catalog.ts ile aynı sıra).
+  const products =
+    data && !data.image
+      ? await db.from("products").select("images").eq("category_id", data.id).eq("is_active", true).order("sort_order").order("id", { ascending: false })
+      : { data: [], error: null };
+  if (products.error) throw new Error(`Ürünler okunamadı: ${products.error.message}`);
 
   return (
     <div className="max-w-3xl">
@@ -24,6 +30,7 @@ export default async function AdminCategoryPage({ params }: PageProps<"/admin/ka
       <CategoryForm
         key={`${raw}-${data?.updated_at}`}
         id={data?.id ?? null}
+        fallback={products.data.find((p) => p.images.length)?.images[0] ?? null}
         initial={{
           name: data?.name ?? "",
           description: data?.description ?? "",

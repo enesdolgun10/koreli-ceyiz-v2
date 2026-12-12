@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { getShop } from "@/lib/catalog";
 import { Footer } from "./footer";
 import { Header } from "./header";
 
-export function SiteShell({ children }: { children: ReactNode }) {
+export async function SiteShell({ children }: { children: ReactNode }) {
+  const { open } = await getShop();
   return (
     <>
       <a
@@ -11,7 +13,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       >
         İçeriğe geç
       </a>
-      <Header />
+      <Header shopOpen={open} />
       <main id="icerik">{children}</main>
       <Footer />
     </>

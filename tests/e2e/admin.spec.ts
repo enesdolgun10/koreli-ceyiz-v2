@@ -114,6 +114,89 @@ test("kategori: içinde ürün varken silinmez, boşken silinir", async ({ page 
   await expect(page.getByText("“Deneme” silindi.")).toBeVisible();
 });
 
+test("kayıtlı fotoğraf yeniden kırpılır, kapaksız kategori ürün fotoğrafını kırpar", async ({ page }) => {
+  const token = await (await fetch(`${MOCK}/auth/v1/token?grant_type=password`, { method: "POST", body: JSON.stringify(TEST_ADMIN) })).json();
+  const headers = { authorization: `Bearer ${token.access_token}` };
+  const stored = `${MOCK}/storage/v1/object/public/catalog/`;
+  // Üstü kırmızı, altı mavi: kadrajın gerçekten değiştiği renkten anlaşılır.
+  const red = await sharp({ create: { width: 1200, height: 800, channels: 3, background: "#b02020" } }).png().toBuffer();
+  const image = await sharp({ create: { width: 1200, height: 1600, channels: 3, background: "#2020b0" } }).composite([{ input: red, left: 0, top: 0 }]).webp().toBuffer();
+  for (const path of ["kategori/eski.webp", "urun/bir.webp", "urun/iki.webp"]) {
+    const form = new FormData();
+    form.append("", new Blob([new Uint8Array(image)], { type: "image/webp" }));
+    expect((await fetch(`${MOCK}/storage/v1/object/catalog/${path}`, { method: "POST", headers, body: form })).status).toBe(200);
+  }
+  const patch = (row: string, body: object) => fetch(`${MOCK}/rest/v1/${row}`, { method: "PATCH", headers, body: JSON.stringify(body) });
+  await patch("categories?id=eq.2", { image: "kategori/eski.webp" });
+  await patch("products?id=eq.11", { images: ["urun/bir.webp", "urun/iki.webp"] });
+  const read = async (table: string, id: number) => (await (await fetch(`${MOCK}/rest/v1/${table}?id=eq.${id}`, { headers })).json())[0];
+  const meta = async (path: string) => sharp(Buffer.from(await (await fetch(stored + path)).arrayBuffer())).metadata();
+
+  await login(page);
+  const crop = page.getByRole("dialog", { name: "Fotoğrafı kırp" });
+  const confirm = crop.getByRole("button", { name: "Kırp", exact: true });
+
+  // Kategori kapağı: yakınlaştır, yukarı kaydır, kaydet. Eski dosya depodan gider.
+  await page.goto("/admin/kategori/2");
+  await page.getByRole("button", { name: "1. fotoğrafı kırp" }).click();
+  await expect(confirm).toBeEnabled();
+  await expect(crop.getByRole("checkbox", { name: "Işığı ve rengi düzelt" })).not.toBeChecked();
+  await crop.getByRole("slider", { name: "Yakınlaştır" }).fill("2");
+  const stage = (await crop.locator("[data-testid=container]").boundingBox())!;
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height * 3, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await confirm.click();
+  await expect(crop).toBeHidden();
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.getByText("“Havlular” kaydedildi.")).toBeVisible();
+  const cover = (await read("categories", 2)).image as string;
+  expect(cover).toMatch(/^kategori\/[\w-]+\.webp$/);
+  expect(await meta(cover)).toMatchObject({ width: 600, height: 800 });
+  const { channels } = await sharp(Buffer.from(await (await fetch(stored + cover)).arrayBuffer())).stats();
+  expect(channels[0].mean).toBeGreaterThan(150);
+  expect(channels[2].mean).toBeLessThan(60);
+  expect((await fetch(`${stored}kategori/eski.webp`)).status).toBe(404);
+
+  // Kapaksız kategori: ürünün fotoğrafı kırpılıp kapak olur, ürününki yerinde kalır.
+  await page.goto("/admin/kategori/1");
+  await page.getByRole("button", { name: "Ürün fotoğrafını kırpıp kapak yap" }).click();
+  await confirm.click();
+  await expect(crop).toBeHidden();
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.getByText("“Çeyiz paketleri” kaydedildi.")).toBeVisible();
+  expect((await read("categories", 1)).image).toMatch(/^kategori\//);
+  expect((await fetch(`${stored}urun/bir.webp`)).status).toBe(200);
+
+  // Ürün: ikinci fotoğraf kırpılınca sırası değişmez.
+  await page.goto("/admin/urun/11");
+  await page.getByRole("button", { name: "2. fotoğrafı kırp" }).click();
+  await confirm.click();
+  await expect(crop).toBeHidden();
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.getByText("“Shine çeyiz seti” kaydedildi.")).toBeVisible();
+  const { images } = await read("products", 11);
+  expect(images).toHaveLength(2);
+  expect(images[0]).toBe("urun/bir.webp");
+  expect(images[1]).not.toBe("urun/iki.webp");
+
+  // Diğer testler fotoğrafsız örnek veriyi bekler.
+  await patch("categories?id=in.(1,2)", { image: null });
+  await patch("products?id=eq.11", { images: [] });
+});
+
+test("açılamayan fotoğraftan sonra form kaydedilebilir", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/kategori/3");
+  // Sayfa doğrudan açıldı: React alanlara bağlanmadan verilen dosya görülmez (gerçekte pencereyi zaten React açar).
+  await expect.poll(() => page.getByLabel("Fotoğraf dosyası").evaluate((input) => Object.keys(input).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await page.getByLabel("Fotoğraf dosyası").setInputFiles({ name: "bozuk.jpg", mimeType: "image/jpeg", buffer: Buffer.from("resim degil") });
+  await expect(page.getByText(/bozuk\.jpg: Bu dosya açılamadı/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Değişiklikleri kaydet" })).toBeEnabled();
+});
+
 test("çalışma saatleri değişince sitede de değişir", async ({ page }) => {
   await login(page);
   await page.goto("/admin/ayarlar");
@@ -186,7 +269,7 @@ test("büyük harfli ad düzelir, ekran görüntüsü ayıklanır", async ({ pag
 test("telefonda yönetim yatay taşmaz", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  for (const path of ["/admin", "/admin/urun/11", "/admin/kategoriler", "/admin/ayarlar"]) {
+  for (const path of ["/admin", "/admin/urun/11", "/admin/kategoriler", "/admin/siparisler", "/admin/ayarlar"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

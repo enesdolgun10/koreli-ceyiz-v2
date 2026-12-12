@@ -63,6 +63,9 @@ export function ProductForm({ id, initial, categories }: Props) {
           <input className="alan" inputMode="decimal" value={values.oldPrice} onChange={(event) => set("oldPrice", event.target.value)} aria-invalid={!!errors.oldPrice} />
         </Field>
       </div>
+      <Field label="Renk ya da model seçenekleri" error={errors.options} hint="Virgülle ayırın: Sarı, Bej, Yeşil. Müşteri birini seçip sepete ekler. Tek çeşitse boş bırakın.">
+        <input className="alan" value={values.options} onChange={(event) => set("options", event.target.value)} aria-invalid={!!errors.options} />
+      </Field>
       <Field label="Açıklama" error={errors.description} hint="Ölçü, kumaş ve parça sayısını yazın. Büyük küçük harfi biz düzeltiriz.">
         <textarea className="alan min-h-40 py-3" value={values.description} onChange={(event) => set("description", event.target.value)} onBlur={() => set("description", tidyText)} aria-invalid={!!errors.description} />
       </Field>

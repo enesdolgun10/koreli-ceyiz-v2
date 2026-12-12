@@ -10,12 +10,16 @@ import { getAdminDb } from "./auth";
 import {
   categorySchema,
   fieldErrors,
+  orderSchema,
   productSchema,
   settingsSchema,
+  shopSchema,
   type CategoryInput,
   type FieldErrors,
+  type OrderInput,
   type ProductInput,
   type SettingsInput,
+  type ShopInput,
 } from "./schemas";
 
 export type ActionResult = { ok: true; message: string; warning?: string } | { ok: false; error: string; fields?: FieldErrors };
@@ -90,6 +94,7 @@ export async function saveProduct(id: number | null, input: ProductInput): Promi
     old_price: value.oldPrice,
     description: value.description,
     images: value.images,
+    options: value.options,
     in_stock: value.inStock,
     is_active: value.isActive,
   };
@@ -185,6 +190,47 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
   if (error) return failed("Ayarlar kaydedilemedi", error);
   updateTag("settings");
   return { ok: true, message: "Çalışma saatleri kaydedildi." };
+}
+
+export async function saveShop(input: ShopInput): Promise<ActionResult> {
+  const db = await getAdminDb();
+  if (!db) return SIGNED_OUT;
+  const parsed = shopSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const value = parsed.data;
+  const rows = {
+    shop_open: value.open ? "1" : "0",
+    company_title: value.title,
+    tax_office: value.taxOffice,
+    tax_no: value.taxNo,
+    mersis_no: value.mersis,
+    iban: value.iban,
+    iban_owner: value.ibanOwner,
+    bank_name: value.bank,
+    shipping_fee: value.shippingFee,
+    shipping_free_over: value.freeOver,
+    delivery_days: value.deliveryDays,
+    carrier: value.carrier,
+  };
+  const { error } = await db.from("settings").upsert(
+    Object.entries(rows).map(([key, text]) => ({ key, value: text })),
+    { onConflict: "key" },
+  );
+  if (error) return failed("Satış bilgileri kaydedilemedi", error);
+  updateTag("settings");
+  return { ok: true, message: value.open ? "Kaydedildi. Site online sipariş alıyor." : "Kaydedildi. Online sipariş kapalı." };
+}
+
+export async function saveOrder(id: number, input: OrderInput): Promise<ActionResult> {
+  const db = await getAdminDb();
+  if (!db) return SIGNED_OUT;
+  if (!isId(id)) return { ok: false, error: "Geçersiz sipariş." };
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const { status, tracking, note } = parsed.data;
+  const { error } = await db.from("orders").update({ status, tracking: tracking || null, admin_note: note || null }).eq("id", id).select("id").single();
+  if (error) return failed("Sipariş kaydedilemedi", error);
+  return { ok: true, message: `Sipariş ${id} kaydedildi.` };
 }
 
 /** Veri panel dışından değiştiyse (taşıma betiği, Supabase paneli) sitedeki kopyayı tazeler. */

@@ -7,6 +7,7 @@ const product: ProductInput = {
   price: "2.950",
   oldPrice: "",
   description: " ",
+  options: "",
   images: ["urun/abc-1.webp"],
   inStock: true,
   isActive: true,

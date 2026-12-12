@@ -79,7 +79,7 @@ test.describe("telefon", () => {
     await expect(page.getByRole("dialog", { name: "Menü" })).toBeHidden();
   });
 
-  for (const path of ["/", "/koleksiyonlar", "/kategori/havlular", "/urun/shine-ceyiz-seti", "/favoriler", "/magazamiz", "/hakkimizda", "/iletisim", "/ceyiz-listesi"]) {
+  for (const path of ["/", "/koleksiyonlar", "/kategori/havlular", "/urun/shine-ceyiz-seti", "/favoriler", "/magazamiz", "/hakkimizda", "/iletisim", "/ceyiz-listesi", "/sepet", "/mesafeli-satis-sozlesmesi", "/teslimat-ve-iade", "/gizlilik"]) {
     test(`yatay taşma yok: ${path}`, async ({ page }) => {
       await page.goto(path);
       const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

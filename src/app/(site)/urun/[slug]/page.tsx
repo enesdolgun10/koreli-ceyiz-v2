@@ -8,8 +8,10 @@ import { FavoriteButton } from "@/components/favorite-button";
 import { Gallery } from "@/components/gallery";
 import { JsonLd } from "@/components/json-ld";
 import { ProductGrid } from "@/components/product-grid";
+import { BuyBox } from "@/components/shop/buy-box";
+import { shippingText } from "@/components/shop/contract";
 import { ProductSkeleton } from "@/components/skeletons";
-import { getAllSlugs, getProductPage } from "@/lib/catalog";
+import { getAllSlugs, getProductPage, getShop } from "@/lib/catalog";
 import { imageUrl } from "@/lib/images";
 import { productJsonLd } from "@/lib/json-ld";
 import { discountPercent, formatPrice } from "@/lib/price";
@@ -56,6 +58,8 @@ async function ProductContent({ params }: Pick<Props, "params">) {
   const data = await getProductPage((await params).slug);
   if (!data) notFound();
   const { product, category, related } = data;
+  const shop = await getShop();
+  const canBuy = shop.open && product.in_stock;
   const discount = discountPercent(product.price, product.old_price);
 
   return (
@@ -88,14 +92,26 @@ async function ProductContent({ params }: Pick<Props, "params">) {
             </p>
             {!product.in_stock && <p className="mt-4 font-medium">Bu ürün şu an tükendi. Yeniden ne zaman geleceğini WhatsApp&apos;tan sorabilirsiniz.</p>}
             <div className="mt-8 grid gap-3">
-              <a href={productInquiryLink(product)} target="_blank" rel="noopener noreferrer" className="dugme dugme-whatsapp">
+              {canBuy && <BuyBox key={product.id} id={product.id} options={product.options} />}
+              <a href={productInquiryLink(product)} target="_blank" rel="noopener noreferrer" className={`dugme ${canBuy ? "dugme-acik" : "dugme-whatsapp"}`}>
                 <MessageCircle size={20} strokeWidth={1.7} />
                 WhatsApp&apos;tan bilgi al
               </a>
               <FavoriteButton id={product.id} name={product.name} withLabel />
             </div>
             <p className="mt-5 leading-relaxed">
-              <span className="font-medium">Türkiye&apos;nin her yerine kargo.</span> Ücret ve teslim süresini WhatsApp&apos;tan yazalım.
+              <span className="font-medium">Türkiye&apos;nin her yerine kargo.</span>{" "}
+              {shop.open ? (
+                <>
+                  {shippingText(shop)} Teslimden sonra 14 gün içinde{" "}
+                  <Link href="/teslimat-ve-iade" className="underline underline-offset-4">
+                    iade hakkınız var
+                  </Link>
+                  .
+                </>
+              ) : (
+                "Ücret ve teslim süresini WhatsApp'tan yazalım."
+              )}
             </p>
             <h2 className="mt-11 font-display text-xl">Ürün bilgisi</h2>
             <p className="mt-3 max-w-[60ch] leading-relaxed whitespace-pre-line text-gri">

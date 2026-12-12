@@ -10,7 +10,7 @@ import { Field, SaveBar, Toggle } from "./fields";
 import { ImagePicker } from "./image-picker";
 import { useAdminForm } from "./use-form";
 
-export function CategoryForm({ id, initial }: { id: number | null; initial: CategoryInput }) {
+export function CategoryForm({ id, initial, fallback }: { id: number | null; initial: CategoryInput; fallback: string | null }) {
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const { values, set, errors, pending, submit } = useAdminForm<CategoryInput>({
@@ -32,8 +32,9 @@ export function CategoryForm({ id, initial }: { id: number | null; initial: Cate
           onChange={(update) => set("image", (current) => update(current ? [current] : [])[0] ?? null)}
           onBusy={setUploading}
           error={errors.image}
+          fallback={fallback}
         />
-        <p className="mt-2 text-sm text-gri">Boş bırakırsanız kategorideki ilk ürünün fotoğrafı kullanılır.</p>
+        <p className="mt-2 text-sm text-gri">{!values.image && fallback ? "Bu kategorinin kendi kapağı yok, sitede ilk ürünün fotoğrafı görünüyor. Kırparsanız kapak olur, ürünün fotoğrafı değişmez." : "Boş bırakırsanız kategorideki ilk ürünün fotoğrafı kullanılır."}</p>
       </fieldset>
       <div className="grid gap-6 sm:grid-cols-[1fr_10rem]">
         <Field label="Kategori adı" error={errors.name}>

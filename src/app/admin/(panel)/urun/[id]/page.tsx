@@ -45,6 +45,7 @@ export default async function AdminProductPage({ params }: PageProps<"/admin/uru
           price: asInput(data?.price ?? null),
           oldPrice: asInput(data?.old_price ?? null),
           description: data?.description ?? "",
+          options: data?.options.join(", ") ?? "",
           images: data?.images ?? [],
           inStock: data?.in_stock ?? true,
           isActive: data?.is_active ?? true,

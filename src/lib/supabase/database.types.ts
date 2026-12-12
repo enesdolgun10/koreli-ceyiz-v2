@@ -1,4 +1,6 @@
 // Şemadan üretildi (supabase gen types). Şema değişince yeniden üretin.
+import type { OrderItem, OrderStatus } from "../shop";
+
 type Timestamps = { created_at: string; updated_at: string };
 
 type CategoryRow = Timestamps & {
@@ -20,9 +22,31 @@ type ProductRow = Timestamps & {
   price: number;
   old_price: number | null;
   images: string[];
+  options: string[];
   in_stock: boolean;
   is_active: boolean;
   sort_order: number;
+};
+
+type OrderRow = Timestamps & {
+  id: number;
+  token: string;
+  status: OrderStatus;
+  payment_method: "havale" | "kart";
+  customer_name: string;
+  phone: string;
+  email: string;
+  city: string;
+  district: string;
+  address: string;
+  note: string | null;
+  items: OrderItem[];
+  subtotal: number;
+  shipping: number;
+  total: number;
+  seller: Record<string, string>;
+  tracking: string | null;
+  admin_note: string | null;
 };
 
 type SettingRow = { key: string; value: string; updated_at: string };
@@ -53,9 +77,13 @@ export type Database = {
         ]
       >;
       settings: Table<SettingRow, "key">;
+      orders: Table<OrderRow, never>;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      place_order: { Args: { p: Record<string, unknown> }; Returns: string };
+      get_order: { Args: { p_token: string }; Returns: CustomerOrder | null };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };
@@ -63,3 +91,6 @@ export type Database = {
 
 export type Category = CategoryRow;
 export type Product = ProductRow;
+export type Order = OrderRow;
+/** get_order'ın döndürdüğü: mağazanın iç notu yoktur. */
+export type CustomerOrder = Omit<OrderRow, "admin_note" | "updated_at">;

@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Menu, Search, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useRef, type CSSProperties, type MouseEvent } from "react";
+import { useCart } from "@/lib/cart";
 import { useFavorites } from "@/lib/favorites";
 import { navLinks, site } from "@/lib/site";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Brand } from "./brand";
 import { SearchDialog } from "./search-dialog";
 
+const badge =
+  "kalp-dolu absolute top-0.5 right-0 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-kahve px-1 text-[0.6875rem] font-semibold text-white";
 const iconButton = "grid size-11 place-items-center transition-colors hover:text-kahve";
 
-export function Header() {
+export function Header({ shopOpen }: { shopOpen: boolean }) {
   const favorites = useFavorites();
+  const inCart = useCart().reduce((sum, line) => sum + line.qty, 0);
   const menu = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLDialogElement>(null);
 
@@ -48,14 +52,21 @@ export function Header() {
             >
               <Heart size={21} strokeWidth={1.6} />
               {favorites.length > 0 && (
-                <span
-                  key={favorites.length}
-                  className="kalp-dolu absolute top-0.5 right-0 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-kahve px-1 text-[0.6875rem] font-semibold text-white"
-                >
+                <span key={favorites.length} className={badge}>
                   {favorites.length}
                 </span>
               )}
             </Link>
+            {shopOpen && (
+              <Link href="/sepet" className={`${iconButton} relative`} aria-label={inCart ? `Sepet, ${inCart} ürün` : "Sepet"}>
+                <ShoppingBag size={21} strokeWidth={1.6} />
+                {inCart > 0 && (
+                  <span key={inCart} className={badge}>
+                    {inCart}
+                  </span>
+                )}
+              </Link>
+            )}
             <button type="button" className={`${iconButton} lg:hidden`} aria-label="Menüyü aç" onClick={() => menu.current?.showModal()}>
               <Menu size={23} strokeWidth={1.6} />
             </button>

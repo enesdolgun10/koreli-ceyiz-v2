@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { discountPercent } from "./price";
+import { parseShop, type Shop } from "./shop";
 import { publicClient } from "./supabase/public";
 import type { Category, Product } from "./supabase/database.types";
 
@@ -115,16 +116,24 @@ export async function getSearchIndex() {
   return products.map((p) => ({ ...toCard(p), category: names.get(p.category_id) ?? "" }));
 }
 
-export async function getStoreHours(): Promise<StoreHours> {
+async function getSettings(): Promise<Record<string, string | undefined>> {
   "use cache";
   cacheLife("max");
   cacheTag("settings");
 
   const { data, error } = await publicClient().from("settings").select("key, value");
   if (error) throw new Error(`Ayarlar okunamadı: ${error.message}`);
-  const get = (key: string) => data.find((s) => s.key === key)?.value;
+  return Object.fromEntries(data.map((s) => [s.key, s.value]));
+}
+
+export async function getStoreHours(): Promise<StoreHours> {
+  const settings = await getSettings();
   return {
-    weekdays: get("working_hours_weekdays") || "09:30 - 19:30",
-    sunday: get("working_hours_sunday") || "Pazar günleri kapalıyız.",
+    weekdays: settings.working_hours_weekdays || "09:30 - 19:30",
+    sunday: settings.working_hours_sunday || "Pazar günleri kapalıyız.",
   };
+}
+
+export async function getShop(): Promise<Shop> {
+  return parseShop(await getSettings());
 }

@@ -16,12 +16,14 @@ const FIXTURE = path.resolve("tests/mock/fixture.json");
 const REAL_COPY = path.resolve(".data/katalog.json");
 
 type Row = Record<string, unknown>;
-type Tables = Record<"categories" | "products" | "settings", Row[]>;
+type Tables = Record<"categories" | "products" | "settings" | "orders", Row[]>;
 const now = new Date().toISOString();
 
 function load(): Tables {
   const file = process.env.MOCK_DATA === "fixture" || !existsSync(REAL_COPY) ? FIXTURE : REAL_COPY;
   const data = JSON.parse(readFileSync(file, "utf8")) as Tables;
+  data.orders = [];
+  for (const row of data.products) row.options ??= [];
   for (const rows of Object.values(data)) for (const row of rows) Object.assign(row, { created_at: now, updated_at: now });
   return data;
 }
@@ -52,6 +54,31 @@ function isAdmin(req: IncomingMessage): boolean {
   const [head, body, signature] = (req.headers.authorization ?? "").replace("Bearer ", "").split(".");
   if (!signature || sign(`${head}.${body}`) !== signature) return false;
   return JSON.parse(Buffer.from(body, "base64url").toString()).app_metadata?.role === "admin";
+}
+
+/** private.place_order işlevinin kısa taklidi. Asıl kurallar supabase/tests/siparis_denemesi.sql ile denenir. */
+function placeOrder(p: Record<string, string> & { items: { id: number; option: string; qty: number }[] }): string {
+  const settings = Object.fromEntries(tables.settings.map((s) => [s.key, s.value])) as Record<string, string>;
+  if (settings.shop_open !== "1") return "KC_KAPALI";
+  const items: Row[] = [];
+  let subtotal = 0;
+  for (const line of p.items) {
+    const product = tables.products.find((r) => r.id === line.id && r.is_active && r.in_stock);
+    if (!product) return `KC_URUN:${line.id}`;
+    const options = product.options as string[];
+    if (options.length ? !options.includes(line.option) : line.option) return `KC_SECENEK:${line.id}`;
+    items.push({ id: line.id, name: product.name, slug: product.slug, image: (product.images as string[])[0] ?? null, option: line.option, price: product.price, qty: line.qty });
+    subtotal += (product.price as number) * line.qty;
+  }
+  const shipping = settings.shipping_free_over && subtotal >= Number(settings.shipping_free_over) ? 0 : Number(settings.shipping_fee);
+  if (Number(p.total) !== subtotal + shipping) return "KC_FIYAT";
+  const stamp = new Date().toISOString();
+  const token = randomUUID();
+  tables.orders.push({
+    id: 1001 + tables.orders.length, token, status: "yeni", payment_method: "havale", customer_name: p.name, phone: p.phone, email: p.email, city: p.city, district: p.district,
+    address: p.address, note: p.note || null, items, subtotal, shipping, total: subtotal + shipping, seller: settings, tracking: null, admin_note: null, created_at: stamp, updated_at: stamp,
+  });
+  return token;
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer> {
@@ -135,10 +162,20 @@ createServer(async (req, res) => {
       return json(200, { Id: randomUUID(), Key: `catalog/${name}` });
     }
 
-    const table = /^\/rest\/v1\/(categories|products|settings)$/.exec(url.pathname)?.[1] as keyof Tables | undefined;
+    if (url.pathname.startsWith("/rest/v1/rpc/")) {
+      const args = JSON.parse((await readBody(req)).toString());
+      if (url.pathname.endsWith("/get_order")) {
+        const order = tables.orders.find((o) => o.token === args.p_token);
+        return json(200, order ? { ...order, admin_note: undefined, updated_at: undefined } : null);
+      }
+      const result = placeOrder(args.p);
+      return result.startsWith("KC_") ? json(400, { code: "P0001", message: result }) : json(200, result);
+    }
+
+    const table = /^\/rest\/v1\/(categories|products|settings|orders)$/.exec(url.pathname)?.[1] as keyof Tables | undefined;
     if (!table) return json(404, { message: `Bilinmeyen adres: ${url.pathname}` });
     const admin = isAdmin(req);
-    const visible = tables[table].filter((r) => admin || r.is_active !== false);
+    const visible = tables[table].filter((r) => admin || (table !== "orders" && r.is_active !== false));
     const reply = (rows: Row[], status: number) => {
       const single = String(req.headers.accept).includes("vnd.pgrst.object+json");
       if (single && rows.length !== 1) return json(406, { code: "PGRST116", message: "not a single row", details: `The result contains ${rows.length} rows` });
