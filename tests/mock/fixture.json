@@ -1,0 +1,16 @@
+{
+  "categories": [
+    { "id": 1, "name": "Çeyiz paketleri", "slug": "ceyiz-paketleri", "description": "Tam takım çeyiz setleri", "image": null, "sort_order": 1, "is_active": true },
+    { "id": 2, "name": "Havlular", "slug": "havlular", "description": "Bambu ve dantelli havlular", "image": null, "sort_order": 2, "is_active": true },
+    { "id": 3, "name": "Yorgan", "slug": "yorgan", "description": null, "image": null, "sort_order": 3, "is_active": true }
+  ],
+  "products": [
+    { "id": 11, "category_id": 1, "name": "Shine çeyiz seti", "slug": "shine-ceyiz-seti", "description": "11 parça triko battaniyeli set", "price": 9500, "old_price": 12500, "images": [], "in_stock": true, "is_active": true, "sort_order": 0 },
+    { "id": 12, "category_id": 2, "name": "Bambu havlu", "slug": "bambu-havlu", "description": "6'lı set", "price": 1500, "old_price": null, "images": [], "in_stock": true, "is_active": true, "sort_order": 0 },
+    { "id": 13, "category_id": 2, "name": "Gizli havlu", "slug": "gizli-havlu", "description": null, "price": 100, "old_price": null, "images": [], "in_stock": true, "is_active": false, "sort_order": 0 }
+  ],
+  "settings": [
+    { "key": "working_hours_weekdays", "value": "09:30 - 19:30" },
+    { "key": "working_hours_sunday", "value": "Pazar günleri kapalıyız." }
+  ]
+}
