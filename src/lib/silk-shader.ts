@@ -10,6 +10,8 @@ uniform vec2 uRes;
 uniform float uPx;
 uniform float uTime;
 uniform float uLift;
+uniform float uBelow; // telefonda tuvalin ekranın altında kalan kısmı (piksel); masaüstünde 0
+uniform float uOpen;  // telefonda 1: kenar baştan açılmış hâliyle çizilir, o sırada zaten ekranın altındadır
 uniform vec2 uBand; // geniş bordür: x orta noktası (alttan), y kalınlığı; ekran yüksekliğine oran
 
 const float PI = 3.14159265;
@@ -68,7 +70,7 @@ float weave(vec2 q) {
 float disc(vec2 p, float r) { return length(p) - r; }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 uv = (gl_FragCoord.xy - vec2(0.0, uBelow)) / uRes;
   float aspect = uRes.x / uRes.y;
   float pixel = 1.0 / uRes.y;
   // Dar ekranda doku küçülmesin diye ölçek yüksekliğe bağlı.
@@ -76,7 +78,7 @@ void main() {
   float x = uv.x * aspect;
 
   float h = body(p);
-  float open = smoothstep(0.0, 0.16, uLift);
+  float open = max(uOpen, smoothstep(0.0, 0.16, uLift));
   float edge = -0.25 + uLift * 1.31 + open * (0.030 * (uv.x - 0.5) - 0.050 * (h - 0.22) + 0.003 * sin(uTime * 0.6 + x * 2.0));
   float rise = uv.y - edge;
 
@@ -94,7 +96,7 @@ void main() {
   float cover = smoothstep(-pixel, pixel, above) * smoothstep(-pixel, pixel, hole);
 
   // Havlunun altındaki fotoğrafa düşen gölge.
-  float shade = 0.55 * exp(min(0.0, above) * 12.0) * smoothstep(0.0, 0.1, uLift);
+  float shade = 0.55 * exp(min(0.0, above) * 12.0) * max(uOpen, smoothstep(0.0, 0.1, uLift));
   vec4 under = vec4(vec3(0.17, 0.11, 0.06) * shade, shade);
   if (cover <= 0.0) {
     gl_FragColor = under;
@@ -134,8 +136,10 @@ void main() {
   float wide = step(0.5, rise);
   float tall = mix(0.092, uBand.y, wide);
   float low = mix(cell * 1.95, uBand.x + 0.25 - 0.5 * tall + 0.03 * (h - 0.3), wide);
-  float band = (rise - low) / tall;
-  float inBand = smoothstep(-pixel, pixel, rise - low - ragged) * smoothstep(-pixel, pixel, low + tall - rise - ragged);
+  // Telefonda kenar baştan eğik çizildiği için geniş bordür ona uymaz, düz durur.
+  float along = mix(rise, uv.y + 0.25 - uLift * 1.31, wide * uOpen);
+  float band = (along - low) / tall;
+  float inBand = smoothstep(-pixel, pixel, along - low - ragged) * smoothstep(-pixel, pixel, low + tall - along - ragged);
   vec3 flatCloth = mix(vec3(0.765, 0.670, 0.565), vec3(0.965, 0.932, 0.880), 0.25 + 0.75 * lit);
   flatCloth *= 1.0 + 0.13 * weave(cssPx / 2.6);
   float rib = 0.92 + 0.08 * sin(cssPx.x * 2.2);
@@ -145,14 +149,14 @@ void main() {
   flatCloth = mix(flatCloth, thread, clamp(stripe, 0.0, 1.0) * 0.90);
   // Motif, dokumadaki gibi kare kare yükselir.
   float unit = tall / 31.0;
-  vec2 sq = vec2(floor(x / unit), floor((rise - low - tall * 0.5) / unit));
+  vec2 sq = vec2(floor(x / unit), floor((along - low - tall * 0.5) / unit));
   float mx = abs(mod(sq.x, 20.0) - 10.0);
   float my = abs(sq.y + 0.5);
   float shape = mx + my;
   float motif = step(shape, 7.6) * step(4.6, shape) + step(shape, 2.6) + step(9.0, mx) * step(my, 1.0);
   flatCloth = mix(flatCloth, thread, clamp(motif, 0.0, 1.0) * 0.82);
   // Kabarık hav, bandın kenarlarına sıcak bir gölge düşürür.
-  float well = 0.85 * exp(-max(0.0, low + tall - rise) * 170.0) + 0.45 * exp(-max(0.0, rise - low) * 240.0);
+  float well = 0.85 * exp(-max(0.0, low + tall - along) * 170.0) + 0.45 * exp(-max(0.0, along - low) * 240.0);
   flatCloth *= mix(vec3(1.0), vec3(0.70, 0.59, 0.48), well);
   color = mix(color, flatCloth, inBand);
 

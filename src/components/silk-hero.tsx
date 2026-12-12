@@ -3,8 +3,15 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { fragmentShader, vertexShader } from "@/lib/silk-shader";
 
+/** Telefonda havlu ekranın altına bu kadar uzar (ekran yüksekliğine oran): kıvrılan uç ve gölgesi. globals.css'teki %170 ile aynı. */
+const BELOW = 0.7;
+/** Tek çizimin bölündüğü şerit sayısı; her karede biri çizilir, açılış takılmaz. */
+const STRIPS = 16;
+
 /**
  * Sayfayı kaplayan havlu. Kaydırdıkça bordürü ve dantel ucuyla kalkar ve altındaki fotoğraf görünür.
+ * Masaüstünde her karede çizilir, ışık üstünde yavaşça gezer. Dokunmatik ekranda bir kez çizilir;
+ * kaydırırken yalnızca resim hareket eder (globals.css), telefonun ekran kartı yorulmaz.
  * WebGL yoksa aynı hareketi düz bir CSS örtüsü yapar; içerik her durumda okunur.
  */
 export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk: ReactNode; onPhoto: ReactNode }) {
@@ -15,13 +22,17 @@ export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk:
     const section = sectionRef.current!;
     const canvas = canvasRef.current!;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+    const once = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    const cssScroll = CSS.supports("animation-timeline: view()");
+    section.toggleAttribute("data-tek-cizim", once);
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power", preserveDrawingBuffer: once });
 
     let progress = 0;
     const readProgress = () => {
       const rect = section.getBoundingClientRect();
       progress = Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)));
-      section.style.setProperty("--p", progress.toFixed(4));
+      // Kaydırma animasyonu varsa hareketi tarayıcı yapar; her karede stil hesaplatma.
+      if (!cssScroll || still.matches) section.style.setProperty("--p", progress.toFixed(4));
     };
     readProgress();
 
@@ -38,7 +49,7 @@ export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk:
     gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
     gl.useProgram(program);
     const uniform = (name: string) => gl.getUniformLocation(program, name);
-    const uRes = uniform("uRes"), uTime = uniform("uTime"), uLift = uniform("uLift"), uPx = uniform("uPx"), uBand = uniform("uBand");
+    const uRes = uniform("uRes"), uTime = uniform("uTime"), uLift = uniform("uLift"), uPx = uniform("uPx"), uBand = uniform("uBand"), uBelow = uniform("uBelow"), uOpen = uniform("uOpen");
 
     // Geniş bordür, üst menü ile başlık arasındaki boşluğun ortasında durur ve ikisine de değmez.
     const copy = section.querySelector<HTMLElement>(".silk-copy")!;
@@ -50,6 +61,63 @@ export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk:
       const thickness = Math.min(height * 0.112, Math.max(28, (top - menu) * 0.64));
       gl.uniform2f(uBand, 1 - (menu + top) / 2 / height, thickness / height);
     };
+
+    if (once) {
+      let strip = STRIPS;
+      let drawnFor = "";
+      let frame = 0;
+      const drawStrip = () => {
+        const from = Math.floor((canvas.height * strip) / STRIPS);
+        gl.scissor(0, from, canvas.width, Math.floor((canvas.height * (strip + 1)) / STRIPS) - from);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        strip += 1;
+        if (strip < STRIPS) frame = requestAnimationFrame(drawStrip);
+        else canvas.dataset.ready = "true";
+      };
+      const render = () => {
+        const { clientWidth, clientHeight } = canvas;
+        const top = title?.getBoundingClientRect().top ?? 0;
+        const key = [clientWidth, clientHeight, Math.round(top - copy.getBoundingClientRect().top)].join();
+        if (key === drawnFor || !clientWidth) return;
+        drawnFor = key;
+        const scale = Math.min(window.devicePixelRatio, 2, 4096 / clientHeight);
+        const width = Math.round(clientWidth * scale), height = Math.round(clientHeight * scale);
+        if (canvas.width !== width || canvas.height !== height) {
+          delete canvas.dataset.ready;
+          canvas.width = width;
+          canvas.height = height;
+          gl.viewport(0, 0, width, height);
+        }
+        const screen = height / (1 + BELOW);
+        gl.uniform2f(uRes, width, screen);
+        gl.uniform1f(uBelow, height - screen);
+        gl.uniform1f(uOpen, 1);
+        gl.uniform1f(uPx, width / clientWidth);
+        gl.uniform1f(uTime, 4);
+        gl.uniform1f(uLift, 0);
+        placeBand();
+        gl.enable(gl.SCISSOR_TEST);
+        cancelAnimationFrame(frame);
+        strip = 0;
+        frame = requestAnimationFrame(drawStrip);
+      };
+      const onLost = (event: Event) => {
+        event.preventDefault();
+        cancelAnimationFrame(frame);
+        delete canvas.dataset.ready; // CSS örtüsü devreye girer.
+      };
+      const sizes = new ResizeObserver(render);
+      sizes.observe(canvas);
+      if (copy.firstElementChild) sizes.observe(copy.firstElementChild); // Yazı tipi yüklenince metin kayabilir.
+      canvas.addEventListener("webglcontextlost", onLost);
+      window.addEventListener("scroll", readProgress, { passive: true });
+      return () => {
+        cancelAnimationFrame(frame);
+        sizes.disconnect();
+        canvas.removeEventListener("webglcontextlost", onLost);
+        window.removeEventListener("scroll", readProgress);
+      };
+    }
 
     let quality = 1;
     const resize = () => {

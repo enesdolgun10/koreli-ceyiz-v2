@@ -177,6 +177,12 @@
   .silk-canvas[data-ready] {
     opacity: 1;
   }
+  /* Dokunmatik ekran: havlu bir kez, ucuyla birlikte çizilir; kaydırınca tuval yukarı taşınır (%77.06 = 1.31 / 1.70). */
+  .silk-hero[data-tek-cizim] .silk-canvas {
+    height: 170%;
+    will-change: transform;
+    transform: translateY(calc(min(1, var(--p) / 0.82) * -77.06%));
+  }
   .silk-fallback {
     background: linear-gradient(135deg, #f6f0e7 0%, #e9dfd1 55%, #ddcfbc 100%);
     transform: translateY(calc(var(--p) * -125%));
@@ -305,6 +311,28 @@
       animation-timeline: view();
       animation-range: entry 10% cover 45%;
     }
+    .silk-hero {
+      view-timeline: --havlu;
+      view-timeline-inset: 0px; /* auto olsaydı sayfanın scroll-padding'i kadar erken başlardı. */
+    }
+    .silk-photo,
+    .silk-fallback,
+    .silk-copy,
+    .silk-hero[data-tek-cizim] .silk-canvas {
+      animation: foto-otur linear both;
+      animation-timeline: --havlu;
+      animation-range: contain 0% contain 100%;
+    }
+    .silk-fallback {
+      animation-name: ortu-kalk;
+    }
+    .silk-copy {
+      animation-name: yazi-kalk;
+    }
+    .silk-hero[data-tek-cizim] .silk-canvas {
+      animation-name: havlu-kalk;
+      animation-range: contain 0% contain 82%;
+    }
     .nakis {
       view-timeline: --nakis;
     }
@@ -373,6 +401,45 @@
   }
 }
 
+@keyframes foto-otur {
+  from {
+    transform: scale(1.18);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes ortu-kalk {
+  to {
+    transform: translateY(-125%);
+  }
+}
+@keyframes havlu-kalk {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-77.06%);
+  }
+}
+@keyframes yazi-kalk {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(-40svh);
+    opacity: 1;
+  }
+  66.67% {
+    transform: translateY(-106.67svh);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(-160svh);
+    opacity: 0;
+  }
+}
 @keyframes ust-zemin {
   from {
     background: rgb(251 249 246 / 0);
