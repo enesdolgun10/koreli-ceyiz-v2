@@ -6,7 +6,7 @@ import type { z } from "zod";
 import { BUCKET } from "@/lib/images";
 import { sendMail } from "@/lib/mail";
 import { siteOrigin } from "@/lib/notify";
-import { shippedMail } from "@/lib/order-mail";
+import { shippedMail, storeCancelledMail } from "@/lib/order-mail";
 import { uniqueSlug } from "@/lib/slug";
 import { sessionClient } from "@/lib/supabase/server";
 import { getAdminDb } from "./auth";
@@ -231,21 +231,24 @@ export async function saveOrder(id: number, input: OrderInput, seen: OrderInput[
   if (!isId(id)) return { ok: false, error: "Geçersiz sipariş." };
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { status, tracking, note, notify } = parsed.data;
+  const { status, tracking, note, notify, reason } = parsed.data;
   const { data: order, error } = await db
     .from("orders")
     .update({ status, tracking: tracking || null, admin_note: note || null })
     .eq("id", id)
     .eq("status", seen)
-    .select("id, token, email, customer_name, tracking, items")
+    .select("id, token, email, customer_name, tracking, items, shipping, total")
     .maybeSingle();
   if (error) return failed("Sipariş kaydedilemedi", error);
   if (!order) return { ok: false, error: "Siparişin durumu siz bakarken değişti, müşteri iptal etmiş olabilir. Sayfayı yenileyip yeniden bakın." };
 
   const message = `Sipariş ${id} kaydedildi.`;
-  if (status !== "kargoda" || !notify) return { ok: true, message };
-  const problem = await sendMail(order.email, shippedMail(order, await siteOrigin()));
+  const cancelled = status === "iptal" && seen !== "iptal"; // Müşterinin kendi iptalinde e-posta gitmez.
+  if (!notify || !(status === "kargoda" || cancelled)) return { ok: true, message };
+  const origin = await siteOrigin();
+  const problem = await sendMail(order.email, cancelled ? storeCancelledMail(order, { paid: seen !== "yeni", reason }, origin) : shippedMail(order, origin));
   if (problem) return { ok: true, message, warning: `Müşteriye e-posta gönderilemedi: ${problem}. WhatsApp'tan haber verebilirsiniz.` };
+  if (cancelled) return { ok: true, message: `${message} Müşteriye e-posta gönderildi.` };
   const marked = await db.from("orders").update({ shipped_mail_at: new Date().toISOString() }).eq("id", id);
   if (marked.error) console.error("E-posta tarihi yazılamadı", marked.error.message);
   return { ok: true, message: `${message} Müşteriye e-posta gönderildi.` };

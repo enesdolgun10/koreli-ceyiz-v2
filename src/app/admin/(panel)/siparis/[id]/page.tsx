@@ -81,7 +81,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/sipar
         <OrderForm
           key={order.updated_at}
           id={order.id}
-          initial={{ status: order.status, tracking: order.tracking ?? "", note: order.admin_note ?? "", notify: ready && !order.shipped_mail_at }}
+          initial={{ status: order.status, tracking: order.tracking ?? "", note: order.admin_note ?? "", reason: "", notify: ready && !order.shipped_mail_at }}
           email={order.email}
           mailReady={ready}
           mailedAt={order.shipped_mail_at && orderDate(order.shipped_mail_at)}

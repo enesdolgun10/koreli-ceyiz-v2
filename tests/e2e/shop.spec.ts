@@ -129,6 +129,19 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await expect(page.getByRole("button", { name: "Siparişi iptal et" })).toHaveCount(0);
   await expect(page.getByText("gizli not")).toHaveCount(0);
 
+  // Panelden iptal edilince müşteriye haber gider; iptal edilmiş sipariş yeniden kaydedilince gitmez.
+  await page.goto("/admin/siparisler");
+  await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
+  await page.getByRole("combobox", { name: "Durum" }).selectOption({ label: "İptal edildi" });
+  await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).toBeChecked();
+  await page.getByRole("textbox", { name: "İptal nedeni" }).fill("Ürün tükendi");
+  await page.getByRole("button", { name: "Siparişi kaydet" }).click();
+  await expect(page.getByText(/Sipariş \d+ kaydedildi\. Müşteriye e-posta gönderildi\./)).toBeVisible();
+  await expect.poll(() => mailsTo("ayse@ornek.test")).toHaveLength(3);
+  await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
+  await expect(page.getByRole("combobox", { name: "Durum" })).toHaveValue("iptal");
+  await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).toHaveCount(0);
+
   // Girişsiz ziyaretçi uydurma adresle sipariş göremez.
   await page.goto("/siparis/00000000-0000-4000-8000-000000000000");
   await expect(page.getByRole("heading", { name: "Siparişinizi aldık" })).toHaveCount(0);

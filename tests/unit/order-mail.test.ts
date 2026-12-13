@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelledMail, newOrderMail, receivedMail, shippedMail } from "@/lib/order-mail";
+import { cancelledMail, newOrderMail, receivedMail, shippedMail, storeCancelledMail } from "@/lib/order-mail";
 import { trackingLink } from "@/lib/shop";
 
 describe("trackingLink", () => {
@@ -44,6 +44,17 @@ describe("sipariş e-postaları", () => {
     expect(mail.replyTo).toBe("a@ornek.test");
     for (const part of ["+905321234567", "Hediye paketi", "Bornova / İzmir", "kargo ücretsiz", "https://site.test/admin/siparis/1005"]) expect(mail.text).toContain(part);
     expect(cancelledMail(order, "https://site.test").subject).toBe("Sipariş 1005 iptal edildi");
+  });
+  it("mağaza iptal edince ödemeye göre yazar, neden boşsa hiç görünmez", () => {
+    const unpaid = storeCancelledMail(order, { paid: false, reason: "" }, "https://site.test");
+    expect(unpaid.subject).toBe("Siparişiniz iptal edildi (1005)");
+    expect(unpaid.text).toContain("havale yapmayın");
+    expect(unpaid.text).not.toContain("Nedeni");
+    const paid = storeCancelledMail(order, { paid: true, reason: "Ürün <tükendi>" }, "https://site.test");
+    expect(paid.text).toContain("14 gün içinde");
+    expect(paid.text).toContain("Nedeni: Ürün <tükendi>");
+    expect(paid.text).not.toContain("havale yapmayın");
+    expect(paid.html).not.toContain("<tükendi>");
   });
   it("müşteriye havale bilgisi gider, forma yazılan serbest metin gitmez", () => {
     const mail = receivedMail(order, "https://site.test");

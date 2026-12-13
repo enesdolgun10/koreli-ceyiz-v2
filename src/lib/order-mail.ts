@@ -65,6 +65,22 @@ export function shippedMail(order: Pick<MailOrder, "id" | "token" | "customer_na
   ]);
 }
 
+/** Mağaza siparişi iptal edince müşteriye gider. paid: iptalden önce ödeme alınmış mıydı. */
+export function storeCancelledMail(order: Pick<MailOrder, "id" | "token" | "customer_name" | "items" | "shipping" | "total">, { paid, reason }: { paid: boolean; reason: string }, origin: string): Mail {
+  return compose(`Siparişiniz iptal edildi (${order.id})`, [
+    `Merhaba ${order.customer_name},`,
+    `${order.id} numaralı siparişinizi iptal ettik.`,
+    reason && `Nedeni: ${reason}`,
+    { list: itemLines(order.items) },
+    totalLine(order),
+    paid
+      ? "Ödediğiniz tutarı en geç 14 gün içinde, ödeme yaptığınız yolla iade edeceğiz."
+      : "Bu sipariş için havale yapmayın. Yaptıysanız bize haber verin, ödemenizi iade edelim.",
+    { link: "Siparişinizi görün", href: orderPage(order, origin) },
+    contact,
+  ]);
+}
+
 /**
  * Müşteriye sipariş özeti ve havale bilgileri. Formu herkes doldurabildiği için ad, adres ve not yazılmaz:
  * yoksa başkasının adresine istenen metin bizim adımızla gönderilebilirdi.
