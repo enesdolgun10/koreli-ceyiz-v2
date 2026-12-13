@@ -159,10 +159,12 @@
   /*
    * iPhone Safari, ekranın altına yapışan tam ekran öğenin rengini alt çubuğa boyar; ekranın %105'inden uzun olanı atlar.
    * Dokunmatik ekranda sahne bu yüzden alt çubuğun arkasına taşar, sonraki bölüm taşan kısmın üstüne biner.
+   * Safari yapışkan öğeyi çubuğun çizgisinde keser (altta krem şerit kalır), kendi katmanı olan bir öğenin içindeyse kesmez: translateZ bunun için.
    */
   @media (hover: none) and (pointer: coarse) {
     .silk-hero {
       --tasma: max(0px, 112lvh - var(--sahne));
+      transform: translateZ(0);
     }
     .silk-hero + * {
       position: relative;

@@ -101,6 +101,8 @@ test("telefonda havlu alt çubuğun arkasına taşar, sonraki bölümün yeri de
   const box = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
   // Safari, ekranın %105'inden uzun yapışkan öğenin rengini alt çubuğa boyamaz.
   expect((await box(".silk-stage")).height).toBeGreaterThan(760 * 1.1);
+  // Sahne ayrı bir katmanın içinde durmazsa Safari onu alt çubuğun çizgisinde keser.
+  expect(await page.locator(".silk-hero").evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
   const hero = await box(".silk-hero");
   expect(hero.height).toBeCloseTo(760 * 2.35, 0);
   expect((await box("#koleksiyonlar")).top).toBeCloseTo(hero.bottom, 0);
