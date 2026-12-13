@@ -1,4 +1,4 @@
-import { expect, login, test } from "./helpers";
+import { expect, login, mailsTo, test } from "./helpers";
 
 const IBAN = "TR33 0006 1005 1978 6457 8413 26";
 
@@ -83,6 +83,11 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await expect(page.getByText("Unvan: Deneme Tekstil").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Sepet", exact: true }).first()).toBeVisible();
 
+  // Mağazaya bildirim, müşteriye sipariş özeti gider.
+  await expect.poll(() => mailsTo("koreliceyiz@gmail.com"), { timeout: 20_000 }).toHaveLength(1);
+  await expect.poll(() => mailsTo("ayse@ornek.test"), { timeout: 20_000 }).toHaveLength(1);
+  expect((await mailsTo("koreliceyiz@gmail.com"))[0]).toContain("Reply-To: ayse@ornek.test");
+
   // Kâğıda yalnızca sipariş dökümü çıkar, sözleşme kendi düğmesiyle yazdırılır.
   const sheet = page.locator(".siparis-kagidi");
   const contract = page.locator(".sozlesme-kagidi");
@@ -115,9 +120,7 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await page.getByRole("textbox", { name: "Kendinize not" }).fill("gizli not");
   await page.getByRole("button", { name: "Siparişi kaydet" }).click();
   await expect(page.getByText(/Sipariş \d+ kaydedildi\. Müşteriye e-posta gönderildi\./)).toBeVisible();
-  const mails = (await (await fetch("http://127.0.0.1:54399/mails")).json()) as string[];
-  expect(mails).toHaveLength(1);
-  expect(mails[0]).toContain("To: ayse@ornek.test");
+  await expect.poll(() => mailsTo("ayse@ornek.test")).toHaveLength(2);
   // Aynı sipariş yeniden açılınca e-posta kendiliğinden bir daha gitmez.
   await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
   await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).not.toBeChecked();

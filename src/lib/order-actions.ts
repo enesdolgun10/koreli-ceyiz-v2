@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { queueOrderMails } from "./notify";
 import { publicClient } from "./supabase/public";
 
 /** Yalnızca ödeme bekleyen sipariş iptal edilir; şartı veritabanı arar. Hata varsa metnini döndürür. */
@@ -11,5 +12,6 @@ export async function cancelOrder(token: string): Promise<string | undefined> {
     return "Sipariş iptal edilemedi. Tekrar deneyin, olmazsa WhatsApp'tan yazın.";
   }
   if (!cancelled) return "Bu siparişin durumu az önce değişmiş. Sayfayı yenileyin, iptal için WhatsApp'tan yazın.";
+  await queueOrderMails(token, ["iptal"]);
   refresh();
 }

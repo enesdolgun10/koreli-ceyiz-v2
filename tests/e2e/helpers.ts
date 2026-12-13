@@ -26,3 +26,9 @@ export async function login(page: Page) {
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await expect(page.getByRole("heading", { name: "Ürünler", level: 1 })).toBeVisible();
 }
+
+/** Sahte posta sunucusuna bu adres için ulaşan e-postalar. */
+export async function mailsTo(address: string): Promise<string[]> {
+  const mails = (await (await fetch("http://127.0.0.1:54399/mails")).json()) as string[];
+  return mails.filter((mail) => mail.includes(`\nTo: ${address}`));
+}

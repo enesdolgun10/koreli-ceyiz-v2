@@ -2,6 +2,7 @@
 
 import { saveAddress } from "./account/actions";
 import { checkoutSchema, type CheckoutInput } from "./checkout-schema";
+import { queueOrderMails } from "./notify";
 import { sessionClient } from "./supabase/server";
 
 export type CheckoutResult = { ok: true; token: string } | { ok: false; error: string; fields?: Record<string, string>; productId?: number };
@@ -34,5 +35,6 @@ export async function placeOrder(input: CheckoutInput, remember = false): Promis
   }
   // Adresin kaydedilememesi alınmış siparişi bozmaz; nedenini saveAddress kayda geçirir.
   if (remember) await saveAddress(parsed.data);
+  await queueOrderMails(data, ["yeni", "alindi"]);
   return { ok: true, token: data };
 }

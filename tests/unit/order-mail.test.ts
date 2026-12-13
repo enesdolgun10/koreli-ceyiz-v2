@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shippedMail } from "@/lib/order-mail";
+import { cancelledMail, newOrderMail, receivedMail, shippedMail } from "@/lib/order-mail";
 import { trackingLink } from "@/lib/shop";
 
 describe("trackingLink", () => {
@@ -30,5 +30,24 @@ describe("shippedMail", () => {
     const mail = shippedMail({ ...order, tracking: null }, "https://site.test");
     expect(mail.html).not.toContain("Kargom nerede?");
     expect(mail.text).not.toContain("Kargo takibi");
+  });
+});
+
+describe("sipariş e-postaları", () => {
+  const order = {
+    id: 1005, token: "t", customer_name: "Kötü https://kotu.example", phone: "905321234567", email: "a@ornek.test", city: "İzmir", district: "Bornova", address: "Sokak 1", note: "Hediye paketi",
+    items: [{ name: "Havlu", option: "", qty: 1 }], shipping: 0, total: 1500, seller: { iban: "TR330006100519786457841326", company_title: "Deneme Tekstil" },
+  };
+  it("mağazaya müşteri ve tutar gider, yanıt müşteriye döner", () => {
+    const mail = newOrderMail(order, "https://site.test");
+    expect(mail.subject).toBe("Yeni sipariş 1005: 1.500 TL");
+    expect(mail.replyTo).toBe("a@ornek.test");
+    for (const part of ["+905321234567", "Hediye paketi", "Bornova / İzmir", "kargo ücretsiz", "https://site.test/admin/siparis/1005"]) expect(mail.text).toContain(part);
+    expect(cancelledMail(order, "https://site.test").subject).toBe("Sipariş 1005 iptal edildi");
+  });
+  it("müşteriye havale bilgisi gider, forma yazılan serbest metin gitmez", () => {
+    const mail = receivedMail(order, "https://site.test");
+    for (const part of ["TR33 0006 1005 1978 6457 8413 26", "Deneme Tekstil", "Açıklama: Sipariş 1005", "https://site.test/siparis/t"]) expect(mail.text).toContain(part);
+    for (const body of [mail.text, mail.html]) for (const part of ["kotu.example", "Hediye", "Sokak 1"]) expect(body).not.toContain(part);
   });
 });

@@ -1,13 +1,12 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { BUCKET } from "@/lib/images";
 import { sendMail } from "@/lib/mail";
+import { siteOrigin } from "@/lib/notify";
 import { shippedMail } from "@/lib/order-mail";
-import { site } from "@/lib/site";
 import { uniqueSlug } from "@/lib/slug";
 import { sessionClient } from "@/lib/supabase/server";
 import { getAdminDb } from "./auth";
@@ -245,7 +244,7 @@ export async function saveOrder(id: number, input: OrderInput, seen: OrderInput[
 
   const message = `Sipariş ${id} kaydedildi.`;
   if (status !== "kargoda" || !notify) return { ok: true, message };
-  const problem = await sendMail(order.email, shippedMail(order, (await headers()).get("origin") ?? site.url));
+  const problem = await sendMail(order.email, shippedMail(order, await siteOrigin()));
   if (problem) return { ok: true, message, warning: `Müşteriye e-posta gönderilemedi: ${problem}. WhatsApp'tan haber verebilirsiniz.` };
   const marked = await db.from("orders").update({ shipped_mail_at: new Date().toISOString() }).eq("id", id);
   if (marked.error) console.error("E-posta tarihi yazılamadı", marked.error.message);

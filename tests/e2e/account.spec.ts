@@ -1,5 +1,5 @@
 import { TEST_ADMIN, TEST_CODE } from "../mock/credentials.mts";
-import { expect, test } from "./helpers";
+import { expect, mailsTo, test } from "./helpers";
 
 const MOCK = "http://127.0.0.1:54399";
 const EMAIL = "uye@ornek.test";
@@ -124,6 +124,7 @@ test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifre
   await page.getByRole("button", { name: "Siparişi iptal et" }).click();
   await confirm.getByRole("button", { name: "İptal et" }).click();
   await expect(page.getByText("Bu sipariş iptal edildi.")).toBeVisible();
+  await expect.poll(() => mailsTo("koreliceyiz@gmail.com"), { timeout: 20_000 }).toHaveLength(3); // İki yeni sipariş, bir iptal.
   await expect(page.getByRole("button", { name: "Siparişi iptal et" })).toHaveCount(0);
   await expect(page.getByText("Havale bilgileri").filter({ visible: true })).toHaveCount(0);
   await panel.getByRole("combobox", { name: "Durum" }).selectOption({ label: "Ödeme alındı" });

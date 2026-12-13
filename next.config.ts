@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
 
 const supabase = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://ohuwogkwjboisgxislbr.supabase.co");
 const isLocalMock = supabase.hostname === "127.0.0.1";
@@ -57,4 +58,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withWorkflow(nextConfig);
