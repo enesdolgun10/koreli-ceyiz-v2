@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductTable } from "@/components/admin/product-table";
 import { requireAdminDb } from "@/lib/admin/auth";
+import { priceAge } from "@/lib/price-age";
 
 export const metadata: Metadata = { title: "Ürünler" };
 
@@ -43,6 +44,7 @@ export default async function AdminProductsPage() {
           image: p.images[0] ?? null,
           isActive: p.is_active,
           stock: p.stock,
+          priceDays: priceAge(p.price_checked_at),
         }))}
       />
     </>

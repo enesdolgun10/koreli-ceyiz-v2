@@ -4,6 +4,9 @@ export function formatPrice(value: number): string {
   return `${formatter.format(value)} TL`;
 }
 
+/** Formdaki yazım: 2950.5 -> "2950,5" */
+export const priceInput = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
+
 export function hasDiscount(price: number, oldPrice: number | null | undefined): oldPrice is number {
   return typeof oldPrice === "number" && oldPrice > price && price > 0;
 }

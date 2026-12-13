@@ -26,7 +26,7 @@ function load(): Tables {
   const data = JSON.parse(readFileSync(file, "utf8")) as Tables;
   data.orders = [];
   data.customers = [];
-  for (const row of data.products) Object.assign(row, { options: row.options ?? [], image_options: row.image_options ?? {}, brand: row.brand ?? null, stock: row.stock ?? null });
+  for (const row of data.products) Object.assign(row, { options: row.options ?? [], image_options: row.image_options ?? {}, brand: row.brand ?? null, stock: row.stock ?? null, price_checked_at: now });
   for (const row of data.products) countStock(row);
   for (const rows of Object.values(data)) for (const row of rows) Object.assign(row, { created_at: now, updated_at: now });
   return data;
@@ -275,7 +275,7 @@ createServer(async (req, res) => {
         else {
           if (taken(row)) return duplicate();
           const created: Row = { ...(table === "settings" ? {} : { id: nextId++, sort_order: 0, is_active: true }), created_at: now, updated_at: now, ...row };
-          if (table === "products") countStock(created);
+          if (table === "products") countStock(Object.assign(created, { price_checked_at: row.price_checked_at ?? new Date().toISOString() }));
           tables[table].push(created);
           out.push(created);
         }
@@ -289,6 +289,7 @@ createServer(async (req, res) => {
       for (const r of targets) {
         if (table === "orders" && patch.status && (r.status === "iptal") !== (patch.status === "iptal")) moveStock(r.items as Row[], patch.status === "iptal" ? 1 : -1);
       }
+      if (table === "products" && "price" in patch) for (const r of targets) if (r.price !== patch.price) r.price_checked_at = new Date().toISOString();
       targets.forEach((r) => Object.assign(r, patch, { updated_at: new Date().toISOString() }));
       if (table === "products") targets.forEach(countStock);
       return reply(targets, 200);

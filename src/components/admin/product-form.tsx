@@ -7,6 +7,7 @@ import { productSchema, type ProductInput } from "@/lib/admin/schemas";
 import { fullName, withoutBrand } from "@/lib/brand";
 import { mergeOptions, splitOptions } from "@/lib/options";
 import { discountPercent, parsePrice } from "@/lib/price";
+import { priceAgeText } from "@/lib/price-age";
 import { tidyBrand, tidyName, tidyText } from "@/lib/tidy";
 import { ChoiceSelect } from "./choice-select";
 import { DeleteButton } from "./delete-button";
@@ -14,9 +15,9 @@ import { Field, SaveBar, Toggle } from "./fields";
 import { ImagePicker } from "./image-picker";
 import { useAdminForm } from "./use-form";
 
-type Props = { id: number | null; initial: ProductInput; categories: { id: number; name: string }[]; brands: string[] };
+type Props = { id: number | null; initial: ProductInput; categories: { id: number; name: string }[]; brands: string[]; /** Fiyat kaç gündür aynı; yeni üründe yok. */ priceDays?: number | null };
 
-export function ProductForm({ id, initial, categories, brands }: Props) {
+export function ProductForm({ id, initial, categories, brands, priceDays }: Props) {
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const { values, set, errors, pending, submit } = useAdminForm<ProductInput>({
@@ -95,7 +96,7 @@ export function ProductForm({ id, initial, categories, brands }: Props) {
         <Field label="Stok adedi" error={errors.stock} hint="Siteden sipariş gelince azalır, iptalde geri eklenir. Mağazada ya da WhatsApp'tan satınca siz düşürün. 0 ise “Tükendi” yazar.">
           <input className="alan" inputMode="numeric" value={values.stock} onChange={(event) => set("stock", event.target.value)} aria-invalid={!!errors.stock} />
         </Field>
-        <Field label="Satış fiyatı (TL)" error={errors.price}>
+        <Field label="Satış fiyatı (TL)" error={errors.price} hint={priceDays === undefined ? undefined : `${priceAgeText(priceDays)}.`}>
           <input className="alan" inputMode="decimal" value={values.price} onChange={(event) => set("price", event.target.value)} aria-invalid={!!errors.price} />
         </Field>
         <Field label="Eski fiyat (TL)" error={errors.oldPrice} hint={discount ? `Sitede %${discount} indirim görünecek.` : "İndirim yoksa boş bırakın."}>

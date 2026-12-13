@@ -31,6 +31,8 @@ type ProductRow = Timestamps & {
   readonly in_stock: boolean;
   is_active: boolean;
   sort_order: number;
+  /** Fiyatın son belirlendiği ya da doğrulandığı an; fiyat değişince veritabanı yazar. null: eski siteden. */
+  price_checked_at: string | null;
 };
 
 type OrderRow = Timestamps & {

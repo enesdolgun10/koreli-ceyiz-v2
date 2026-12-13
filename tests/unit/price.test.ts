@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { discountPercent, formatPrice, parsePrice } from "@/lib/price";
+import { isPriceOld, priceAge, priceAgeText } from "@/lib/price-age";
 
 describe("parsePrice", () => {
   it.each([
@@ -32,4 +33,19 @@ describe("discountPercent", () => {
 it("formatPrice Türkçe biçim kullanır", () => {
   expect(formatPrice(12500)).toBe("12.500 TL");
   expect(formatPrice(2950.5)).toBe("2.950,5 TL");
+});
+
+describe("fiyatın yaşı", () => {
+  const now = Date.parse("2027-01-12T09:00:00Z");
+  it.each([
+    ["2027-01-12T08:00:00Z", 0, false, "Fiyatı bugün güncellendi"],
+    ["2026-12-14T09:00:00Z", 29, false, "Fiyatı en son 29 gün önce güncellendi"],
+    ["2026-12-13T09:00:00Z", 30, true, "Fiyatı en son 30 gün önce güncellendi"],
+    ["2026-10-01T09:00:00Z", 103, true, "Fiyatı en son 3 ay önce güncellendi"],
+    [null, null, true, "Fiyatı eski siteden geldi, hiç güncellenmedi"],
+  ])("%s", (date, days, old, text) => {
+    expect(priceAge(date, now)).toBe(days);
+    expect(isPriceOld(days)).toBe(old);
+    expect(priceAgeText(days)).toBe(text);
+  });
 });

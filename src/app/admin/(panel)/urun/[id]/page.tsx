@@ -4,11 +4,10 @@ import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
 import { brandsOf, fullName } from "@/lib/brand";
 import { requireAdminDb } from "@/lib/admin/auth";
+import { priceInput } from "@/lib/price";
+import { priceAge } from "@/lib/price-age";
 
 export const metadata: Metadata = { title: "Ürün" };
-
-/** Formdaki yazım: 2950.5 -> "2950,5" */
-const asInput = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
 
 export default async function AdminProductPage({ params }: PageProps<"/admin/urun/[id]">) {
   const { id: raw } = await params;
@@ -41,14 +40,15 @@ export default async function AdminProductPage({ params }: PageProps<"/admin/uru
         // Next gezilen sayfaların durumunu saklar; kayıt başka yerden değiştiyse form taze başlasın.
         key={`${raw}-${data?.updated_at}`}
         id={data?.id ?? null}
+        priceDays={data && priceAge(data.price_checked_at)}
         categories={categories.data}
         brands={brandsOf(brands.data).map((brand) => brand.name)}
         initial={{
           brand: data?.brand ?? "",
           name: data?.name ?? "",
           categoryId: data?.category_id ?? 0,
-          price: asInput(data?.price ?? null),
-          oldPrice: asInput(data?.old_price ?? null),
+          price: priceInput(data?.price ?? null),
+          oldPrice: priceInput(data?.old_price ?? null),
           description: data?.description ?? "",
           // Fotoğraftan gelen renkler fotoğrafların altında durur, bu alana yalnızca diğerleri yazılır.
           options: data?.options.filter((name) => !Object.values(data.image_options).includes(name)).join(", ") ?? "",

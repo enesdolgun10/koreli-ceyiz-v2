@@ -237,6 +237,52 @@ test("marka ayrı girilir, sonraki üründe listeden seçilir; sitede markaya g�
   await expect(dialog.getByRole("link", { name: /Özdilek Banyo havlusu/ })).toBeVisible();
 });
 
+test("eskiyen fiyat panelde uyarı verir, listeden güncellenir ya da doğrulanır", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const token = await (await fetch(`${MOCK}/auth/v1/token?grant_type=password`, { method: "POST", body: JSON.stringify(TEST_ADMIN) })).json();
+  const headers = { authorization: `Bearer ${token.access_token}` };
+  const row = (id: number) => `${MOCK}/rest/v1/products?id=eq.${id}`;
+  const read = async (id: number) => (await (await fetch(row(id), { headers })).json())[0];
+  const before = await read(11);
+  await login(page);
+  await expect(page.getByText("bir aydan uzun süredir")).toHaveCount(0);
+
+  const old = new Date(Date.now() - 35 * 86_400_000).toISOString();
+  await fetch(row(11), { method: "PATCH", headers, body: JSON.stringify({ price_checked_at: old }) });
+  await fetch(row(12), { method: "PATCH", headers, body: JSON.stringify({ price_checked_at: null }) });
+  await fetch(row(13), { method: "PATCH", headers, body: JSON.stringify({ price_checked_at: null }) }); // Sitede gizli, sayılmaz.
+  await page.reload();
+  await expect(page.getByText("2 ürünün fiyatı bir aydan uzun süredir güncellenmedi")).toBeVisible();
+  await expect(page.getByText("Fiyatı en son 35 gün önce güncellendi")).toBeVisible();
+  await page.getByRole("button", { name: "Fiyatları kontrol et" }).click();
+  await expect(page.getByText("2 ürün", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // Fiyat aynıysa doğrulanır, ürün listeden düşer.
+  await page.getByRole("listitem").filter({ hasText: "Bambu havlu" }).getByRole("button", { name: "Fiyat hâlâ doğru" }).click();
+  await expect(page.getByText(/“Bambu havlu” fiyatı doğrulandı/)).toBeVisible();
+  await expect(page.getByText("1 ürünün fiyatı bir aydan uzun süredir güncellenmedi")).toBeVisible();
+  expect(Date.now() - Date.parse((await read(12)).price_checked_at)).toBeLessThan(60_000);
+
+  // Geçersiz fiyat kaydedilmez. Yeni fiyat üstü çizili fiyatı geçince indirim kalkar, site hemen güncellenir.
+  const field = page.getByRole("textbox", { name: "Shine çeyiz seti fiyatı" });
+  await field.fill("çok");
+  await page.getByRole("button", { name: "Yeni fiyatı kaydet" }).click();
+  await expect(page.getByText("Geçerli bir fiyat yazın. Örnek: 2950")).toBeVisible();
+  await field.fill("13.000");
+  await page.getByRole("button", { name: "Yeni fiyatı kaydet" }).click();
+  await expect(page.getByText(/“Shine çeyiz seti” artık 13\.000 TL\. Eski fiyatı geçtiği için/)).toBeVisible();
+  await expect(page.getByText("bir aydan uzun süredir")).toHaveCount(0);
+  expect(await read(11)).toMatchObject({ price: 13000, old_price: null });
+  expect(await (await page.request.get("/urun/shine-ceyiz-seti")).text()).toContain("13.000 TL");
+
+  // Diğer testler ilk fiyatı bekler.
+  await fetch(row(11), { method: "PATCH", headers, body: JSON.stringify({ price: before.price, old_price: before.old_price }) });
+  await page.goto("/admin/ayarlar");
+  await page.getByRole("button", { name: "Siteyi yenile" }).click();
+  await expect(page.getByText("Site güncel bilgilerle yenilendi.")).toBeVisible();
+});
+
 test("kategori: içinde ürün varken silinmez, boşken silinir", async ({ page }) => {
   await login(page);
   await page.goto("/admin/kategori/2");

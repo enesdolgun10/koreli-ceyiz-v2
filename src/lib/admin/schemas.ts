@@ -10,7 +10,7 @@ const imageRef = z.string().regex(/^(urun|kategori)\/[A-Za-z0-9_-]+\.(webp|jpg)$
 
 const MAX_PRICE = 99_999_999;
 
-const price = z.string().transform((value, ctx) => {
+export const priceSchema = z.string().transform((value, ctx) => {
   const parsed = parsePrice(value);
   if (parsed === null || parsed <= 0 || parsed > MAX_PRICE) {
     ctx.addIssue({ code: "custom", message: "Geçerli bir fiyat yazın. Örnek: 2950" });
@@ -45,7 +45,7 @@ export const productSchema = z
       .transform((value) => (slugify(value) ? tidyBrand(value) : null)),
     name: z.string().trim().min(1, "Ürün adını yazın").max(200, "En fazla 200 karakter olabilir").transform(tidyName),
     categoryId: z.coerce.number().int().positive("Kategori seçin"),
-    price,
+    price: priceSchema,
     oldPrice: optionalPrice,
     description: optionalText(10_000),
     /** Fotoğrafı olmayan seçenekler, virgülle. Renkler imageOptions içinden gelir, ikisi en sonda birleşir. */

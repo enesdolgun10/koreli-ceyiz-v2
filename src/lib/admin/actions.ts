@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { fullName, sameBrand } from "@/lib/brand";
@@ -8,6 +8,7 @@ import { BUCKET } from "@/lib/images";
 import { sendMail } from "@/lib/mail";
 import { siteOrigin } from "@/lib/notify";
 import { shippedMail, storeCancelledMail } from "@/lib/order-mail";
+import { formatPrice, hasDiscount } from "@/lib/price";
 import { uniqueSlug } from "@/lib/slug";
 import { sessionClient } from "@/lib/supabase/server";
 import { getAdminDb } from "./auth";
@@ -15,6 +16,7 @@ import {
   categorySchema,
   fieldErrors,
   orderSchema,
+  priceSchema,
   productSchema,
   settingsSchema,
   shopSchema,
@@ -136,6 +138,33 @@ export async function setProductVisibility(id: number, isActive: boolean): Promi
   if (error) return failed("Değiştirilemedi", error);
   updateTag("products");
   return { ok: true, message: isActive ? `“${fullName(data)}” sitede yayında.` : `“${fullName(data)}” siteden gizlendi.` };
+}
+
+/** Fiyat kontrolü: aynı fiyat gelirse yalnızca bugün doğrulandığı yazılır. */
+export async function updatePrice(id: number, input: string): Promise<ActionResult> {
+  const db = await getAdminDb();
+  if (!db) return SIGNED_OUT;
+  if (!isId(id)) return { ok: false, error: "Geçersiz ürün." };
+  const parsed = priceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const price = parsed.data;
+  const before = await db.from("products").select("brand, name, price, old_price").eq("id", id).maybeSingle();
+  if (before.error) return failed("Ürün okunamadı", before.error);
+  if (!before.data) return { ok: false, error: "Bu ürün silinmiş. Sayfayı yenileyin." };
+  const name = fullName(before.data);
+  // Üstü çizili fiyat yeni fiyattan yüksek değilse indirim kalmamıştır.
+  const dropsDiscount = before.data.old_price !== null && !hasDiscount(price, before.data.old_price);
+  const { error } = await db
+    .from("products")
+    .update({ price, price_checked_at: new Date().toISOString(), ...(dropsDiscount && { old_price: null }) })
+    .eq("id", id)
+    .select("id")
+    .single();
+  if (error) return failed("Fiyat kaydedilemedi", error);
+  refresh();
+  if (price === before.data.price) return { ok: true, message: `“${name}” fiyatı doğrulandı: ${formatPrice(price)}.` };
+  updateTag("products");
+  return { ok: true, message: `“${name}” artık ${formatPrice(price)}.${dropsDiscount ? " Eski fiyatı geçtiği için indirim yazısı kalktı." : ""}` };
 }
 
 export async function deleteProduct(id: number): Promise<ActionResult> {
