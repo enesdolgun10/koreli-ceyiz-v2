@@ -56,10 +56,11 @@ export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk:
     const title = copy.querySelector("h1");
     const placeBand = () => {
       const height = Math.max(1, copy.clientHeight);
+      const stage = Math.max(1, canvas.parentElement!.clientHeight); // Telefonda yazı alanından uzundur (globals.css, --tasma).
       const menu = -parseFloat(getComputedStyle(section).marginTop) || 0;
       const top = title ? title.getBoundingClientRect().top - copy.getBoundingClientRect().top : height / 3;
       const thickness = Math.min(height * 0.112, Math.max(28, (top - menu) * 0.64));
-      gl.uniform2f(uBand, 1 - (menu + top) / 2 / height, thickness / height);
+      gl.uniform2f(uBand, 1 - (menu + top) / 2 / stage, thickness / stage);
     };
 
     if (once) {
@@ -108,6 +109,7 @@ export function SilkHero({ photo, onSilk, onPhoto }: { photo: ReactNode; onSilk:
       };
       const sizes = new ResizeObserver(render);
       sizes.observe(canvas);
+      sizes.observe(copy); // Alt çubuk değişince tuval aynı kalıp yazı kayabilir.
       if (copy.firstElementChild) sizes.observe(copy.firstElementChild); // Yazı tipi yüklenince metin kayabilir.
       canvas.addEventListener("webglcontextlost", onLost);
       window.addEventListener("scroll", readProgress, { passive: true });

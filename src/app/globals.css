@@ -142,6 +142,8 @@
   /* ---- Açılış: havlu ---- */
   .silk-hero {
     --p: 0;
+    --sahne: max(100svh, 34rem);
+    --tasma: 0px;
     position: relative;
     height: 235svh;
     margin-top: calc(var(--header) * -1);
@@ -149,10 +151,23 @@
   .silk-stage {
     position: sticky;
     top: 0;
-    height: 100svh;
-    min-height: 34rem;
+    height: calc(var(--sahne) + var(--tasma));
+    margin-bottom: calc(var(--tasma) * -1);
     overflow: clip;
     background: var(--color-kahve-koyu);
+  }
+  /*
+   * iPhone Safari, ekranın altına yapışan tam ekran öğenin rengini alt çubuğa boyar; ekranın %105'inden uzun olanı atlar.
+   * Dokunmatik ekranda sahne bu yüzden alt çubuğun arkasına taşar, sonraki bölüm taşan kısmın üstüne biner.
+   */
+  @media (hover: none) and (pointer: coarse) {
+    .silk-hero {
+      --tasma: max(0px, 112lvh - var(--sahne));
+    }
+    .silk-hero + * {
+      position: relative;
+      background-color: var(--color-keten);
+    }
   }
   .silk-photo {
     position: absolute;
@@ -193,7 +208,7 @@
   }
   .silk-copy {
     position: absolute;
-    inset: 0;
+    inset: 0 0 var(--tasma);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -207,9 +222,9 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding-bottom: clamp(2.5rem, 8svh, 6rem);
+    padding-bottom: calc(clamp(2.5rem, 8svh, 6rem) + var(--tasma));
     color: var(--color-keten);
-    background: linear-gradient(to top, rgb(38 25 14 / 0.82), rgb(38 25 14 / 0.28) 42%, transparent 68%);
+    background: linear-gradient(to top, rgb(38 25 14 / 0.82) var(--tasma), rgb(38 25 14 / 0.28) calc(var(--tasma) + var(--sahne) * 0.42), transparent calc(var(--tasma) + var(--sahne) * 0.68));
   }
 
   /* Başlık satırları tek sefer, kumaşın altından çıkar gibi yükselir. */

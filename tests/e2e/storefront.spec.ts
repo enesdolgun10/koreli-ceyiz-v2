@@ -93,3 +93,22 @@ test("hareket azaltma açıkken içerik görünür kalır", async ({ page }) => 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("telefonda havlu alt çubuğun arkasına taşar, sonraki bölümün yeri değişmez", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/");
+  const box = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  // Safari, ekranın %105'inden uzun yapışkan öğenin rengini alt çubuğa boyamaz.
+  expect((await box(".silk-stage")).height).toBeGreaterThan(760 * 1.1);
+  const hero = await box(".silk-hero");
+  expect(hero.height).toBeCloseTo(760 * 2.35, 0);
+  expect((await box("#koleksiyonlar")).top).toBeCloseTo(hero.bottom, 0);
+  // Havlu kalkana kadar sahne yerinde durur, sonra sonraki bölüm taşan kısmın üstünden gelir.
+  await page.evaluate(() => window.scrollTo({ top: 760 * 1.34, behavior: "instant" }));
+  expect((await box(".silk-stage")).top).toBeCloseTo(0, 0);
+  await page.evaluate(() => window.scrollTo({ top: 760 * 1.65, behavior: "instant" }));
+  expect((await box(".silk-stage")).top).toBeCloseTo(760 * -0.3, 0);
+  expect(await page.evaluate(() => document.elementFromPoint(195, 750)?.closest("#koleksiyonlar") !== null)).toBe(true);
+  await context.close();
+});
