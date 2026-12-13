@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 /**
- * Sadece /admin altında çalışır: oturumu tazeler, girişsiz ziyaretçiyi giriş sayfasına yollar.
+ * Sadece yönetim paneli ve müşteri hesabında çalışır: oturumu tazeler, girişsiz ziyaretçiyi giriş sayfasına yollar.
  * Asıl yetki kontrolü sayfalarda, Server Action'larda ve veritabanındaki RLS kurallarındadır.
  */
 export async function proxy(request: NextRequest) {
@@ -21,12 +21,14 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getClaims();
 
-  if (!data && request.nextUrl.pathname !== "/admin/giris") {
-    const redirect = NextResponse.redirect(new URL("/admin/giris", request.url));
+  const { pathname } = request.nextUrl;
+  const login = pathname === "/hesabim" ? "/hesabim/giris" : pathname.startsWith("/admin") && pathname !== "/admin/giris" ? "/admin/giris" : null;
+  if (!data && login) {
+    const redirect = NextResponse.redirect(new URL(login, request.url));
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;
   }
   return response;
 }
 
-export const config = { matcher: ["/admin", "/admin/:path*"] };
+export const config = { matcher: ["/admin", "/admin/:path*", "/hesabim", "/hesabim/:path*"] };

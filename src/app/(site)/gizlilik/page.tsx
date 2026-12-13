@@ -25,6 +25,7 @@ export default async function PrivacyPage() {
           <h2>Hangi bilgileri, neden alıyoruz</h2>
           <ul>
             <li>Sipariş verirken: ad soyad, telefon, e-posta, teslimat adresi, sipariş içeriği ve notunuz. Siparişi hazırlamak, teslim etmek, fatura kesmek ve size ulaşmak için.</li>
+            <li>Hesap açarsanız: e-posta adresiniz, şifrenizin okunamayan (özetlenmiş) hâli ve kaydettiğiniz teslimat adresi. Giriş yapabilmeniz, siparişlerinizi bir arada görmeniz ve adresinizi yeniden yazmamanız için. Hesap açmak zorunlu değildir.</li>
             <li>Bize WhatsApp, telefon ya da e-postayla yazdığınızda: paylaştığınız bilgiler. Sorunuzu yanıtlamak için.</li>
             <li>Siteyi gezerken: IP adresi ve tarayıcı türü gibi teknik kayıtlar. Güvenlik ve sitenin çalışması için.</li>
           </ul>
@@ -35,16 +36,17 @@ export default async function PrivacyPage() {
             <li>Kargo firmasıyla: ad, adres ve telefon.</li>
             <li>Mali müşavirimiz ve vergi idaresiyle: fatura bilgileri.</li>
             <li>Bankayla: ödeme ve iade için gerekli bilgiler.</li>
-            <li>Sitenin altyapısını sağlayan firmalarla: site Vercel&apos;de, sipariş kayıtları Supabase&apos;in Almanya&apos;daki sunucularında tutulur. Bu nedenle bilgileriniz yurt dışında saklanır.</li>
+            <li>Sitenin altyapısını sağlayan firmalarla: site Vercel&apos;de, sipariş ve hesap kayıtları Supabase&apos;in Almanya&apos;daki sunucularında tutulur, hesap kodları Google&apos;ın e-posta hizmetiyle gönderilir. Bu nedenle bilgileriniz yurt dışında saklanır.</li>
             <li>Yasal olarak istendiğinde yetkili kurumlarla.</li>
           </ul>
           <p>Kart bilgisi almıyor ve saklamıyoruz.</p>
 
           <h2>Ne kadar saklıyoruz</h2>
           <p>Sipariş ve sözleşme kayıtlarını tüketici mevzuatı gereği en az 3 yıl, fatura kayıtlarını vergi ve ticaret mevzuatındaki süreler boyunca saklarız. Süre dolunca sileriz ya da kimliğinizle bağını koparırız.</p>
+          <p>Hesabınızı ve kayıtlı adresinizi Hesabım sayfasından istediğiniz an silebilirsiniz. Verilmiş siparişlerin kaydı yukarıdaki süreler boyunca kalır.</p>
 
           <h2>Çerezler ve tarayıcı kaydı</h2>
-          <p>Sitede reklam ya da izleme çerezi yok. Sepetiniz ve favorileriniz yalnızca kendi tarayıcınızda durur, tarayıcı verilerini silince onlar da silinir.</p>
+          <p>Sitede reklam ya da izleme çerezi yok. Yalnızca hesabınıza giriş yaparsanız oturumunuzu açık tutan zorunlu bir çerez kullanırız, çıkış yapınca silinir. Sepetiniz ve favorileriniz yalnızca kendi tarayıcınızda durur, tarayıcı verilerini silince onlar da silinir.</p>
 
           <h2>Haklarınız</h2>
           <p>KVKK&apos;nın 11. maddesine göre şunları isteyebilirsiniz:</p>

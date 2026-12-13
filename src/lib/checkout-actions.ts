@@ -1,7 +1,8 @@
 "use server";
 
+import { saveAddress } from "./account/actions";
 import { checkoutSchema, type CheckoutInput } from "./checkout-schema";
-import { publicClient } from "./supabase/public";
+import { sessionClient } from "./supabase/server";
 
 export type CheckoutResult = { ok: true; token: string } | { ok: false; error: string; fields?: Record<string, string>; productId?: number };
 
@@ -15,7 +16,8 @@ const MESSAGES: Record<string, string> = {
   KC_FIYAT: "Fiyat ya da kargo ücreti az önce değişti. Sayfayı yenileyip yeni tutarı görün.",
 };
 
-export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
+/** Giriş yapılmışsa sipariş hesaba bağlanır; bunu veritabanı oturumdan anlar. */
+export async function placeOrder(input: CheckoutInput, remember = false): Promise<CheckoutResult> {
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) {
     const fields: Record<string, string> = {};
@@ -23,12 +25,14 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     return { ok: false, error: "Sipariş verilmedi. İşaretli alanları düzeltin.", fields };
   }
   const { accepted, total, ...rest } = parsed.data;
-  const { data, error } = await publicClient().rpc("place_order", { p: { ...rest, accepted: String(accepted), total: total.toFixed(2) } });
+  const { data, error } = await (await sessionClient()).rpc("place_order", { p: { ...rest, accepted: String(accepted), total: total.toFixed(2) } });
   if (error) {
     const [code, id] = error.message.split(":");
     if (code in MESSAGES) return { ok: false, error: MESSAGES[code], productId: id ? Number(id) : undefined };
     console.error("Sipariş kaydedilemedi", error);
     return { ok: false, error: "Sipariş kaydedilemedi. Tekrar deneyin, olmazsa WhatsApp'tan yazın." };
   }
+  // Adresin kaydedilememesi alınmış siparişi bozmaz; nedenini saveAddress kayda geçirir.
+  if (remember) await saveAddress(parsed.data);
   return { ok: true, token: data };
 }

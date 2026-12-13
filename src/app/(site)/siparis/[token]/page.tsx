@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Contract, PreInfo } from "@/components/shop/contract";
@@ -35,7 +36,11 @@ async function OrderContent({ params }: Pick<Props, "params">) {
     <div className="sayfa pt-10 pb-24 lg:pt-16 lg:pb-36">
       <h1 className="baslik max-w-[18ch]">{waiting ? "Siparişinizi aldık" : `Sipariş ${order.id}`}</h1>
       <p className="mt-5 max-w-xl text-[1.0625rem] leading-relaxed text-gri" role="status">
-        {waiting ? "Havalenizi yapınca ürünlerinizi hazırlamaya başlarız." : ORDER_STATUS[order.status].customer} Bu sayfanın adresini saklayın, siparişinizin durumunu buradan görebilirsiniz.
+        {waiting ? "Havalenizi yapınca ürünlerinizi hazırlamaya başlarız." : ORDER_STATUS[order.status].customer} Bu sayfanın adresini saklayın, siparişinizin durumunu buradan görebilirsiniz. Bütün siparişleriniz{" "}
+        <Link href="/hesabim" prefetch={false} className="underline underline-offset-4">
+          hesabınızda
+        </Link>{" "}
+        bir arada durur.
       </p>
       <div className="mt-12 grid gap-14 lg:grid-cols-[1.2fr_1fr] lg:gap-24">
         <div className="grid content-start gap-12">

@@ -1,13 +1,13 @@
 /**
  * Testler ve yerel geliştirme için küçük bir sahte Supabase (REST + Auth + Storage).
  * Veriyi bellekte tutar, gerçek projeye hiç bağlanmaz. RLS'in özünü taklit eder:
- * ziyaretçi sadece aktif kayıtları okur, yazma yalnızca admin.
+ * ziyaretçi sadece aktif kayıtları okur, yazma yalnızca admin, müşteri yalnızca kendi adresini ve siparişini görür.
  */
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import path from "node:path";
-import { TEST_ADMIN } from "./credentials.mts";
+import { TEST_ADMIN, TEST_CODE } from "./credentials.mts";
 
 const PORT = Number(process.env.MOCK_PORT ?? 54399);
 const SECRET = "sadece-yerel-test";
@@ -16,13 +16,14 @@ const FIXTURE = path.resolve("tests/mock/fixture.json");
 const REAL_COPY = path.resolve(".data/katalog.json");
 
 type Row = Record<string, unknown>;
-type Tables = Record<"categories" | "products" | "settings" | "orders", Row[]>;
+type Tables = Record<"categories" | "products" | "settings" | "orders" | "customers", Row[]>;
 const now = new Date().toISOString();
 
 function load(): Tables {
   const file = process.env.MOCK_DATA === "fixture" || !existsSync(REAL_COPY) ? FIXTURE : REAL_COPY;
   const data = JSON.parse(readFileSync(file, "utf8")) as Tables;
   data.orders = [];
+  data.customers = [];
   for (const row of data.products) row.options ??= [];
   for (const rows of Object.values(data)) for (const row of rows) Object.assign(row, { created_at: now, updated_at: now });
   return data;
@@ -34,30 +35,32 @@ const uploads = new Map<string, Buffer>();
 
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const sign = (head: string) => createHmac("sha256", SECRET).update(head).digest("base64url");
-const user = {
-  id: "00000000-0000-4000-8000-000000000001",
-  aud: "authenticated",
-  role: "authenticated",
-  email: TEST_ADMIN.email,
-  app_metadata: { role: "admin" },
-  user_metadata: {},
-  created_at: now,
-};
+type User = { id: string; email: string; password: string; confirmed: boolean; app_metadata: { role?: string } };
+const admin: User = { id: "00000000-0000-4000-8000-000000000001", ...TEST_ADMIN, confirmed: true, app_metadata: { role: "admin" } };
+let users: User[] = [admin];
+const refreshTokens = new Map<string, User>();
+const publicUser = (user: User, identities: unknown[] = [{ provider: "email" }]) => ({
+  id: user.id, aud: "authenticated", role: "authenticated", email: user.email, app_metadata: user.app_metadata, user_metadata: {}, identities, created_at: now,
+});
 
-function session() {
+function session(user: User) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const head = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, aud: user.aud, role: user.role, email: user.email, app_metadata: user.app_metadata, exp })}`;
-  return { access_token: `${head}.${sign(head)}`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: randomUUID(), user };
+  const head = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, aud: "authenticated", role: "authenticated", email: user.email, app_metadata: user.app_metadata, exp })}`;
+  const refresh_token = randomUUID();
+  refreshTokens.set(refresh_token, user);
+  return { access_token: `${head}.${sign(head)}`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token, user: publicUser(user) };
 }
 
-function isAdmin(req: IncomingMessage): boolean {
+function currentUser(req: IncomingMessage): User | undefined {
   const [head, body, signature] = (req.headers.authorization ?? "").replace("Bearer ", "").split(".");
-  if (!signature || sign(`${head}.${body}`) !== signature) return false;
-  return JSON.parse(Buffer.from(body, "base64url").toString()).app_metadata?.role === "admin";
+  if (!signature || sign(`${head}.${body}`) !== signature) return undefined;
+  const { sub } = JSON.parse(Buffer.from(body, "base64url").toString());
+  return users.find((user) => user.id === sub);
 }
+const isAdmin = (req: IncomingMessage) => currentUser(req)?.app_metadata.role === "admin";
 
 /** private.place_order işlevinin kısa taklidi. Asıl kurallar supabase/tests/siparis_denemesi.sql ile denenir. */
-function placeOrder(p: Record<string, string> & { items: { id: number; option: string; qty: number }[] }): string {
+function placeOrder(p: Record<string, string> & { items: { id: number; option: string; qty: number }[] }, userId: string | null): string {
   const settings = Object.fromEntries(tables.settings.map((s) => [s.key, s.value])) as Record<string, string>;
   if (settings.shop_open !== "1") return "KC_KAPALI";
   const items: Row[] = [];
@@ -76,7 +79,7 @@ function placeOrder(p: Record<string, string> & { items: { id: number; option: s
   const token = randomUUID();
   tables.orders.push({
     id: 1001 + tables.orders.length, token, status: "yeni", payment_method: "havale", customer_name: p.name, phone: p.phone, email: p.email, city: p.city, district: p.district,
-    address: p.address, note: p.note || null, items, subtotal, shipping, total: subtotal + shipping, seller: settings, tracking: null, admin_note: null, created_at: stamp, updated_at: stamp,
+    address: p.address, note: p.note || null, items, subtotal, shipping, total: subtotal + shipping, seller: settings, tracking: null, admin_note: null, user_id: userId, created_at: stamp, updated_at: stamp,
   });
   return token;
 }
@@ -125,17 +128,44 @@ createServer(async (req, res) => {
     if (url.pathname === "/reset") {
       tables = load();
       uploads.clear();
+      users = [admin];
       return json(200, { ok: true });
     }
 
-    if (url.pathname === "/auth/v1/token") {
-      const body = JSON.parse((await readBody(req)).toString() || "{}");
-      if (url.searchParams.get("grant_type") === "password" && (body.email !== TEST_ADMIN.email || body.password !== TEST_ADMIN.password)) {
-        return json(400, { code: "invalid_credentials", error_code: "invalid_credentials", msg: "Invalid login credentials" });
+    if (url.pathname.startsWith("/auth/v1/") && url.pathname !== "/auth/v1/logout") {
+      const body = JSON.parse((await readBody(req)).toString() || "{}") as Record<string, string>;
+      const found = users.find((user) => user.email === body.email);
+      switch (url.pathname.slice("/auth/v1/".length)) {
+        case "token": {
+          if (url.searchParams.get("grant_type") === "refresh_token") {
+            const owner = refreshTokens.get(body.refresh_token);
+            return owner ? json(200, session(owner)) : json(400, { code: "refresh_token_not_found", error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+          }
+          if (!found || found.password !== body.password) return json(400, { code: "invalid_credentials", error_code: "invalid_credentials", msg: "Invalid login credentials" });
+          return json(200, session(found));
+        }
+        case "signup": {
+          // Gerçek sunucu gibi: kayıtlı e-postada hata vermez, kimlik listesini boş döner.
+          if (found?.confirmed) return json(200, publicUser({ ...found, id: randomUUID() }, []));
+          const user = found ?? { id: randomUUID(), email: body.email, password: body.password, confirmed: false, app_metadata: {} };
+          if (!found) users.push(user);
+          return json(200, publicUser(user));
+        }
+        case "recover":
+          return json(200, {});
+        case "verify":
+          if (!found || body.token !== TEST_CODE) return json(403, { code: "otp_expired", error_code: "otp_expired", msg: "Token has expired or is invalid" });
+          found.confirmed = true;
+          return json(200, session(found));
+        case "user": {
+          const user = currentUser(req);
+          if (!user) return json(401, { msg: "invalid token" });
+          if (req.method === "PUT" && body.password) user.password = body.password;
+          return json(200, publicUser(user));
+        }
       }
-      return json(200, session());
+      return json(404, { msg: "not found" });
     }
-    if (url.pathname === "/auth/v1/user") return isAdmin(req) ? json(200, user) : json(401, { msg: "invalid token" });
     if (url.pathname === "/auth/v1/logout") return json(204, null);
 
     const publicPrefix = "/storage/v1/object/public/catalog/";
@@ -163,19 +193,31 @@ createServer(async (req, res) => {
     }
 
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
-      const args = JSON.parse((await readBody(req)).toString());
+      const args = JSON.parse((await readBody(req)).toString() || "{}");
       if (url.pathname.endsWith("/get_order")) {
         const order = tables.orders.find((o) => o.token === args.p_token);
         return json(200, order ? { ...order, admin_note: undefined, updated_at: undefined } : null);
       }
-      const result = placeOrder(args.p);
+      const member = currentUser(req);
+      if (url.pathname.endsWith("/my_orders")) {
+        return json(200, tables.orders.filter((o) => member && (o.user_id === member.id || (!o.user_id && String(o.email).toLowerCase() === member.email))).reverse());
+      }
+      if (url.pathname.endsWith("/delete_my_account")) {
+        if (!member || member === admin) return json(200, false);
+        users = users.filter((user) => user !== member);
+        tables.customers = tables.customers.filter((c) => c.user_id !== member.id);
+        for (const order of tables.orders) if (order.user_id === member.id) order.user_id = null;
+        return json(200, true);
+      }
+      const result = placeOrder(args.p, member?.id ?? null);
       return result.startsWith("KC_") ? json(400, { code: "P0001", message: result }) : json(200, result);
     }
 
-    const table = /^\/rest\/v1\/(categories|products|settings|orders)$/.exec(url.pathname)?.[1] as keyof Tables | undefined;
+    const table = /^\/rest\/v1\/(categories|products|settings|orders|customers)$/.exec(url.pathname)?.[1] as keyof Tables | undefined;
     if (!table) return json(404, { message: `Bilinmeyen adres: ${url.pathname}` });
-    const admin = isAdmin(req);
-    const visible = tables[table].filter((r) => admin || (table !== "orders" && r.is_active !== false));
+    const member = currentUser(req);
+    const byAdmin = isAdmin(req);
+    const visible = tables[table].filter((r) => (table === "customers" ? r.user_id === member?.id : byAdmin || (table !== "orders" && r.is_active !== false)));
     const reply = (rows: Row[], status: number) => {
       const single = String(req.headers.accept).includes("vnd.pgrst.object+json");
       if (single && rows.length !== 1) return json(406, { code: "PGRST116", message: "not a single row", details: `The result contains ${rows.length} rows` });
@@ -184,7 +226,14 @@ createServer(async (req, res) => {
 
     if (req.method === "GET" || req.method === "HEAD") return reply(applyFilters(visible, url.searchParams), 200);
     const raw = (await readBody(req)).toString();
-    if (!admin) return json(403, { code: "42501", message: `new row violates row-level security policy for table "${table}"` });
+    if (table === "customers" && req.method === "POST" && member) {
+      const row = JSON.parse(raw) as Row;
+      if (row.user_id === member.id) {
+        tables.customers = [...tables.customers.filter((c) => c.user_id !== member.id), { ...row, created_at: now, updated_at: new Date().toISOString() }];
+        return json(201, null);
+      }
+    }
+    if (!byAdmin) return json(403, { code: "42501", message: `new row violates row-level security policy for table "${table}"` });
 
     const taken = (row: Row) => "slug" in row && tables[table].some((r) => r.slug === row.slug && r.id !== row.id);
     const duplicate = () => json(409, { code: "23505", message: "duplicate key value violates unique constraint" });

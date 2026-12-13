@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { useRef, type CSSProperties, type MouseEvent } from "react";
 import { useCart } from "@/lib/cart";
 import { useFavorites } from "@/lib/favorites";
@@ -58,6 +58,11 @@ export function Header({ shopOpen }: { shopOpen: boolean }) {
               )}
             </Link>
             {shopOpen && (
+              <Link href="/hesabim" prefetch={false} className="hidden size-11 place-items-center transition-colors hover:text-kahve min-[440px]:grid" aria-label="Hesabım">
+                <User size={21} strokeWidth={1.6} />
+              </Link>
+            )}
+            {shopOpen && (
               <Link href="/sepet" className={`${iconButton} relative`} aria-label={inCart ? `Sepet, ${inCart} ürün` : "Sepet"}>
                 <ShoppingBag size={21} strokeWidth={1.6} />
                 {inCart > 0 && (
@@ -83,10 +88,12 @@ export function Header({ shopOpen }: { shopOpen: boolean }) {
             </button>
           </div>
           <ul className="my-auto py-8">
-            {navLinks.map((link, i) => (
+            {/* Dar telefonda hesap simgesi üst çubuğa sığmaz, buradan açılır. */}
+            {[...navLinks, ...(shopOpen ? [{ href: "/hesabim", label: "Hesabım" }] : [])].map((link, i) => (
               <li key={link.href} className="overflow-clip">
                 <Link
                   href={link.href}
+                  prefetch={link.href === "/hesabim" ? false : undefined}
                   className="menu-satir block py-2.5 font-display text-[clamp(2.25rem,10vw,3.5rem)] leading-tight"
                   style={{ "--i": i } as CSSProperties}
                 >

@@ -2,21 +2,50 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AddressFields, Label } from "@/components/shop/address-fields";
 import { Totals } from "@/components/shop/totals";
 import { useCartItems, type Shipping } from "@/components/shop/use-cart-items";
+import { loadAccount, type CheckoutAccount } from "@/lib/account/actions";
 import { clearCart } from "@/lib/cart";
 import { placeOrder, type CheckoutResult } from "@/lib/checkout-actions";
 import { formatPrice } from "@/lib/price";
-import { CITIES } from "@/lib/shop";
 
 type Failure = Extract<CheckoutResult, { ok: false }>;
 
-export function CheckoutForm({ shipping, deliveryDays, preInfo }: { shipping: Shipping; deliveryDays: number; preInfo: ReactNode }) {
+type Props = { shipping: Shipping; deliveryDays: number; preInfo: ReactNode };
+
+/** Giriş yapılmışsa önce kayıtlı bilgileri getirir, form onlarla dolu açılır. */
+export function CheckoutForm(props: Props) {
+  const [account, setAccount] = useState<CheckoutAccount | null>();
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      let found: CheckoutAccount | null = null;
+      try {
+        // Oturum çerezi yoksa sunucuya hiç sorulmaz.
+        if (document.cookie.includes("-auth-token")) found = await loadAccount();
+      } catch (error) {
+        console.error(error);
+      }
+      if (active) setAccount(found);
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (account === undefined) return <p className="text-gri">Bilgileriniz yükleniyor…</p>;
+  return <OrderFields key={account?.email ?? "misafir"} {...props} account={account} />;
+}
+
+function OrderFields({ shipping, deliveryDays, preInfo, account }: Props & { account: CheckoutAccount | null }) {
   const router = useRouter();
   const { status, rows, blocked, totals } = useCartItems(shipping);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [state, setState] = useState<"form" | "sending" | "done">("form");
+  // Next gezilen sayfayı saklar; yeni siparişe dönünce "alındı" yazısı kalmasın.
+  useEffect(() => () => setState("form"), []);
 
   if (state === "done") return <p role="status">Siparişiniz alındı, sayfanız açılıyor…</p>;
   if (status === "loading") return <p className="text-gri">Sepetiniz yükleniyor…</p>;
@@ -40,7 +69,7 @@ export function CheckoutForm({ shipping, deliveryDays, preInfo }: { shipping: Sh
     setState("sending");
     let result: CheckoutResult;
     try {
-      result = await placeOrder({
+      const input = {
         name: get("name"),
         phone: get("phone"),
         email: get("email"),
@@ -51,7 +80,8 @@ export function CheckoutForm({ shipping, deliveryDays, preInfo }: { shipping: Sh
         accepted: data.get("accepted") === "on",
         total: totals.total,
         items: rows.map(({ line }) => line),
-      });
+      };
+      result = await placeOrder(input, data.get("remember") === "on");
     } catch (error) {
       console.error(error);
       // Yanıt kaybolmuş olabilir; ikinci siparişe yol açmamak için bunu açıkça söyle.
@@ -84,33 +114,34 @@ export function CheckoutForm({ shipping, deliveryDays, preInfo }: { shipping: Sh
           <h2 id="teslimat-baslik" className="mb-6 font-display text-3xl">
             Teslimat
           </h2>
+          <p className="-mt-3 mb-6 leading-relaxed text-gri [overflow-wrap:anywhere]">
+            {account ? (
+              `${account.email} hesabıyla sipariş veriyorsunuz.`
+            ) : (
+              <>
+                Üye olmadan sipariş verebilirsiniz. Hesabınız varsa{" "}
+                <Link href="/hesabim/giris?sonra=siparis" prefetch={false} className="text-antrasit underline underline-offset-4">
+                  giriş yapın
+                </Link>
+                , adresiniz hazır gelsin.
+              </>
+            )}
+          </p>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Label text="Ad soyad" error={errors.name}>
-              <input {...field("name")} autoComplete="name" maxLength={100} />
-            </Label>
-            <Label text="Cep telefonu" error={errors.phone}>
-              <input {...field("phone")} type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="0532 123 45 67" />
-            </Label>
-            <Label text="E-posta" error={errors.email} wide>
-              <input {...field("email")} type="email" inputMode="email" autoComplete="email" maxLength={100} />
-            </Label>
-            <Label text="İl" error={errors.city}>
-              <select {...field("city")} autoComplete="address-level1" defaultValue="">
-                <option value="">Seçin</option>
-                {CITIES.map((city) => (
-                  <option key={city}>{city}</option>
-                ))}
-              </select>
-            </Label>
-            <Label text="İlçe" error={errors.district}>
-              <input {...field("district")} autoComplete="address-level2" maxLength={60} />
-            </Label>
-            <Label text="Açık adres" error={errors.address} wide>
-              <textarea {...field("address")} className="alan min-h-24 py-3" autoComplete="street-address" maxLength={300} placeholder="Mahalle, sokak, bina ve daire no" />
-            </Label>
+            <AddressFields errors={errors} initial={account?.address}>
+              <Label text="E-posta" error={errors.email} wide>
+                <input {...field("email")} type="email" inputMode="email" autoComplete="email" maxLength={100} defaultValue={account?.email} />
+              </Label>
+            </AddressFields>
             <Label text="Sipariş notu (isteğe bağlı)" error={errors.note} wide>
               <textarea {...field("note")} className="alan min-h-20 py-3" maxLength={500} />
             </Label>
+            {account && (
+              <label className="flex cursor-pointer items-start gap-3 leading-relaxed sm:col-span-2">
+                <input type="checkbox" name="remember" defaultChecked className="mt-0.5 size-6 shrink-0 accent-kahve" />
+                Bu adresi hesabıma kaydet
+              </label>
+            )}
           </div>
         </section>
 
@@ -190,19 +221,5 @@ export function CheckoutForm({ shipping, deliveryDays, preInfo }: { shipping: Sh
         </p>
       </div>
     </form>
-  );
-}
-
-function Label({ text, error, wide, children }: { text: string; error?: string; wide?: boolean; children: ReactNode }) {
-  return (
-    <label className={`grid content-start gap-1.5 font-medium ${wide ? "sm:col-span-2" : ""}`}>
-      {text}
-      {children}
-      {error && (
-        <span role="alert" className="hata">
-          {error}
-        </span>
-      )}
-    </label>
   );
 }

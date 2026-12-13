@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import type { Database } from "./database.types";
 import { supabaseEnv } from "./env";
 
-/** Oturum çerezini okuyan istemci. Sadece admin tarafında kullanılır. */
+/** Oturum çerezini okuyan istemci. Yönetim paneli, müşteri hesabı ve sipariş kullanır. */
 export async function sessionClient() {
   const { url, key } = supabaseEnv();
   const store = await cookies();

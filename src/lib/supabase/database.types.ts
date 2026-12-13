@@ -47,6 +47,16 @@ type OrderRow = Timestamps & {
   seller: Record<string, string>;
   tracking: string | null;
   admin_note: string | null;
+  user_id: string | null;
+};
+
+type CustomerRow = Timestamps & {
+  user_id: string;
+  name: string;
+  phone: string;
+  city: string;
+  district: string;
+  address: string;
 };
 
 type SettingRow = { key: string; value: string; updated_at: string };
@@ -78,11 +88,14 @@ export type Database = {
       >;
       settings: Table<SettingRow, "key">;
       orders: Table<OrderRow, never>;
+      customers: Table<CustomerRow, "name" | "phone" | "city" | "district" | "address">;
     };
     Views: Record<never, never>;
     Functions: {
       place_order: { Args: { p: Record<string, unknown> }; Returns: string };
       get_order: { Args: { p_token: string }; Returns: CustomerOrder | null };
+      my_orders: { Args: Record<never, never>; Returns: Pick<OrderRow, "id" | "token" | "status" | "total" | "items" | "created_at">[] };
+      delete_my_account: { Args: Record<never, never>; Returns: boolean };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
@@ -93,4 +106,4 @@ export type Category = CategoryRow;
 export type Product = ProductRow;
 export type Order = OrderRow;
 /** get_order'ın döndürdüğü: mağazanın iç notu yoktur. */
-export type CustomerOrder = Omit<OrderRow, "admin_note" | "updated_at">;
+export type CustomerOrder = Omit<OrderRow, "admin_note" | "updated_at" | "user_id">;
