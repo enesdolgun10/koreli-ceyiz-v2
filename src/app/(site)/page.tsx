@@ -9,7 +9,7 @@ import { Embroidery } from "@/components/embroidery";
 import { JsonLd } from "@/components/json-ld";
 import { ProductGrid } from "@/components/product-grid";
 import { SilkHero } from "@/components/silk-hero";
-import { getCollections, getDiscounted, getStoreHours } from "@/lib/catalog";
+import { getCollections, getDiscounted, getShop, getStoreHours } from "@/lib/catalog";
 import { storeJsonLd, websiteJsonLd } from "@/lib/json-ld";
 import { site } from "@/lib/site";
 
@@ -19,7 +19,7 @@ const SHELF_SIZE = 8;
 const HEADLINE = ["Bir ömür", "serilecek", "çeyizler"];
 
 export default async function HomePage() {
-  const [collections, discounted, hours] = await Promise.all([getCollections(), getDiscounted(), getStoreHours()]);
+  const [collections, discounted, hours, shop] = await Promise.all([getCollections(), getDiscounted(), getStoreHours(), getShop()]);
   const featured = [...collections].sort((a, b) => b.count - a.count).slice(0, SHELF_SIZE);
 
   return (
@@ -40,7 +40,10 @@ export default async function HomePage() {
             </h1>
             <div className="mt-7 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
               <p className="max-w-md text-[1.0625rem] leading-relaxed lg:max-w-xl">
-                Nevresim takımları, yatak örtüleri ve hazır çeyiz setleri. Beğendiğinizi WhatsApp&apos;tan sorun; ister Balıkesir&apos;deki mağazamızdan alın, ister Türkiye&apos;nin her yerine kargolayalım.
+                Nevresim takımları, yatak örtüleri ve hazır çeyiz setleri.{" "}
+                {shop.open
+                  ? "Beğendiğinizi siteden sipariş verin, Türkiye'nin her yerine kargolayalım. İsterseniz Balıkesir'deki mağazamıza gelip görerek seçin."
+                  : "Beğendiğinizi WhatsApp'tan sorun; ister Balıkesir'deki mağazamızdan alın, ister Türkiye'nin her yerine kargolayalım."}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/koleksiyonlar" className="dugme">

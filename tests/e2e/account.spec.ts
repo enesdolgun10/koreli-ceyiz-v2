@@ -79,6 +79,8 @@ test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifre
 
   // Hesap açma: yanlış kod, kısa şifre, sonra doğrusu.
   await page.getByRole("link", { name: "Hesap aç" }).click();
+  // Yeni sayfa beklenir: Next eski sayfayı gizli tutar, e-posta yoksa oradaki kutuya yazılmaya çalışılır.
+  await expect(page.getByRole("heading", { name: "Hesap açın", level: 1 })).toBeVisible();
   await page.getByRole("textbox", { name: "E-posta" }).fill(EMAIL);
   await page.getByRole("button", { name: "Kod gönder" }).click();
   await expect(page.getByText("adresine bir kod gönderdik")).toBeVisible();
@@ -155,6 +157,7 @@ test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifre
   await page.goto("/siparis");
   await page.getByRole("link", { name: "giriş yapın" }).click();
   await page.getByRole("link", { name: "Şifremi unuttum" }).click();
+  await expect(page.getByRole("heading", { name: "Şifrenizi yenileyin", level: 1 })).toBeVisible();
   await page.getByRole("textbox", { name: "E-posta" }).fill(EMAIL);
   await page.getByRole("button", { name: "Kod gönder" }).click();
   await code.fill(TEST_CODE);

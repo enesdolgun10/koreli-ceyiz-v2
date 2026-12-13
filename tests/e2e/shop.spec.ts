@@ -11,6 +11,8 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await expect(page.getByRole("button", { name: "Sepete ekle" })).toHaveCount(0);
   await page.goto("/siparis");
   await expect(page.getByText("Online sipariş şu an kapalı.")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText(/Beğendiğinizi WhatsApp'tan sorun/)).toBeVisible();
 
   // Eksik bilgiyle açılamaz.
   await login(page);
@@ -34,6 +36,10 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await fetch("http://127.0.0.1:54399/rest/v1/products?id=eq.11", { method: "PATCH", headers: { authorization: `Bearer ${token.access_token}` }, body: JSON.stringify({ options: ["Sarı", "Bej"] }) });
   await page.getByRole("button", { name: "Siteyi yenile" }).click();
   await expect(page.getByText("Site güncel bilgilerle yenilendi.")).toBeVisible();
+
+  // Açılış yazısı siteden siparişe çağırır.
+  await page.goto("/");
+  await expect(page.getByText(/Beğendiğinizi siteden sipariş verin/)).toBeVisible();
 
   // Renk seçmeden eklenmez.
   await page.goto("/urun/shine-ceyiz-seti");
