@@ -160,7 +160,7 @@ async function prepare() {
         price: p.price,
         old_price: p.old_price && p.old_price > p.price ? p.old_price : null,
         images: [...new Set([p.image_url, ...(p.gallery_urls ?? [])].map(usable).filter((x): x is string => !!x))],
-        in_stock: (p.stock_quantity ?? 0) > 0,
+        stock: p.stock_quantity ?? 0,
         is_active: p.is_active ?? true,
         sort_order: 0,
       };

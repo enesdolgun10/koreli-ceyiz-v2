@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { withoutBrand } from "@/lib/brand";
+import { colorName, mergeOptions, sameOption, splitOptions } from "@/lib/options";
 import { parsePrice } from "@/lib/price";
 import { DEFAULT_DELIVERY_DAYS, isIban, orderStatuses } from "@/lib/shop";
-import { tidyName, tidyText } from "@/lib/tidy";
+import { slugify } from "@/lib/slug";
+import { tidyBrand, tidyName, tidyText } from "@/lib/tidy";
 
 const imageRef = z.string().regex(/^(urun|kategori)\/[A-Za-z0-9_-]+\.(webp|jpg)$/, "Geçersiz görsel");
 
@@ -35,21 +38,25 @@ const optionalText = (max: number) =>
 
 export const productSchema = z
   .object({
+    brand: z
+      .string()
+      .trim()
+      .max(60, "En fazla 60 karakter olabilir")
+      .transform((value) => (slugify(value) ? tidyBrand(value) : null)),
     name: z.string().trim().min(1, "Ürün adını yazın").max(200, "En fazla 200 karakter olabilir").transform(tidyName),
     categoryId: z.coerce.number().int().positive("Kategori seçin"),
     price,
     oldPrice: optionalPrice,
     description: optionalText(10_000),
-    options: z.string().transform((value, ctx) => {
-      const list = [...new Set(value.split(/[,\n]/).map((item) => item.trim().replace(/\s+/g, " ")).filter(Boolean))];
-      if (list.length > 30 || list.some((item) => item.length > 60)) {
-        ctx.addIssue({ code: "custom", message: "En fazla 30 seçenek, her biri en fazla 60 karakter olabilir" });
-        return z.NEVER;
-      }
-      return list;
-    }),
+    /** Fotoğrafı olmayan seçenekler, virgülle. Renkler imageOptions içinden gelir, ikisi en sonda birleşir. */
+    options: z.string().transform(splitOptions),
     images: z.array(imageRef).max(30, "En fazla 30 fotoğraf eklenebilir"),
-    inStock: z.boolean(),
+    imageOptions: z.record(z.string(), z.string().transform(colorName)),
+    stock: z
+      .string()
+      .trim()
+      .regex(/^\d{1,5}$/, "Stok adedini yazın. Ürün kalmadıysa 0")
+      .transform(Number),
     isActive: z.boolean(),
   })
   // "when": başka alanlar hatalı olsa da bu uyarılar aynı anda görünsün.
@@ -65,6 +72,24 @@ export const productSchema = z
     path: ["images"],
     message: "Sitede görünmesi için en az bir fotoğraf ekleyin",
     when: ({ value }) => Array.isArray((value as { images?: unknown }).images),
+  })
+  .transform((value, ctx) => {
+    // Kaldırılan fotoğrafın rengi kayıtta kalmaz.
+    const imageOptions = Object.fromEntries(value.images.flatMap((image) => (value.imageOptions[image] ? [[image, value.imageOptions[image]]] : [])));
+    // Marka ada da yazıldıysa iki kez görünmesin.
+    const name = tidyName(withoutBrand(value.name, value.brand ?? ""));
+    if (!name) {
+      ctx.addIssue({ code: "custom", path: ["name"], message: "Markadan sonra ürünün ne olduğunu da yazın" });
+      return z.NEVER;
+    }
+    const options = mergeOptions(value.images, imageOptions, value.options);
+    if (options.length > 30 || options.some((item) => item.length > 60)) {
+      ctx.addIssue({ code: "custom", path: ["options"], message: "En fazla 30 seçenek, her biri en fazla 60 karakter olabilir" });
+      return z.NEVER;
+    }
+    // Aynı renk farklı yazılmışsa listedeki yazım geçerlidir.
+    for (const image of Object.keys(imageOptions)) imageOptions[image] = options.find((name) => sameOption(name, imageOptions[image]))!;
+    return { ...value, name, options, imageOptions };
   });
 
 export const categorySchema = z.object({

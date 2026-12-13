@@ -27,6 +27,16 @@ export function tidyName(text: string): string {
   return capital(name);
 }
 
+/** "ÖZDİLEK" -> "Özdilek", "madame coco" -> "Madame Coco". Üç harfe kadar büyük yazılan kısaltma kalır. */
+export function tidyBrand(text: string): string {
+  return text.trim().replace(/\s+/g, " ").replace(WORD, (word) => {
+    const known = KNOWN.get(slugify(word));
+    if (known) return capital(known);
+    if (word === lower(word)) return capital(word);
+    return isShouting(word) && word.length > 3 ? word[0] + lower(word.slice(1).replace(/I/g, "i")) : word;
+  });
+}
+
 // Düz metinde başka anlama da gelen sözcükler: "ilk hali", "moda renkler". Küçük yazılmışsa dokunulmaz.
 const AMBIGUOUS = new Set(["hali", "moda", "home", "life", "garden", "cars", "mouse", "casa", "aura", "tac", "soz", "on"]);
 const isProper = (word: string) => word !== lower(word);

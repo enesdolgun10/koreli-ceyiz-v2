@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Minus, Plus } from "lucide-react";
 import { Totals } from "@/components/shop/totals";
 import { useCartItems, type Shipping } from "@/components/shop/use-cart-items";
-import { MAX_QTY, removeLine, setQty } from "@/lib/cart";
+import { removeLine, setQty } from "@/lib/cart";
+import { fullName } from "@/lib/brand";
 import { imageUrl } from "@/lib/images";
 import { formatPrice } from "@/lib/price";
 
@@ -31,16 +32,16 @@ export function CartView({ shipping }: { shipping: Shipping }) {
   return (
     <div className="grid gap-12 lg:grid-cols-[1fr_22rem] lg:gap-20">
       <ul className="divide-y divide-antrasit/15 border-y border-antrasit/15">
-        {rows.map(({ line, item, available }) => (
+        {rows.map(({ line, item, available, max, short }) => (
           <li key={`${line.id}-${line.option}`} className="flex gap-4 py-5 sm:gap-6">
             <div className="relative aspect-3/4 w-24 shrink-0 self-start overflow-clip bg-krem sm:w-28">
-              {item?.images[0] && <Image src={imageUrl(item.images[0])} alt="" fill sizes="256px" className={`object-cover ${available ? "" : "opacity-50"}`} />}
+              {item?.images[0] && <Image src={imageUrl(item.optionImages[line.option] ?? item.images[0])} alt="" fill sizes="256px" className={`object-cover ${available ? "" : "opacity-50"}`} />}
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
                 {item ? (
                   <Link href={`/urun/${item.slug}`} className="font-medium hover:underline">
-                    {item.name}
+                    {fullName(item)}
                   </Link>
                 ) : (
                   <span className="font-medium">Bu ürün artık satışta değil</span>
@@ -49,23 +50,24 @@ export function CartView({ shipping }: { shipping: Shipping }) {
               </div>
               {line.option && <p className="mt-1 text-[0.9375rem] text-gri">{line.option}</p>}
               {!available && <p className="hata mt-2">{item ? "Tükendi. " : ""}Devam etmek için sepetten çıkarın.</p>}
+              {short && <p className="hata mt-2">Stokta {item!.stock} adet kaldı. Devam etmek için adedi azaltın.</p>}
               <div className="mt-auto flex items-center justify-between pt-3">
                 {available ? (
-                  <div className="flex items-center border border-antrasit/25 bg-white" role="group" aria-label={`${item?.name} adedi`}>
+                  <div className="flex items-center border border-antrasit/25 bg-white" role="group" aria-label={`${item && fullName(item)} adedi`}>
                     <button type="button" className={step} aria-label="Azalt" disabled={line.qty <= 1} onClick={() => setQty(line, line.qty - 1)}>
                       <Minus size={16} />
                     </button>
                     <span className="min-w-7 text-center" aria-live="polite">
                       {line.qty}
                     </span>
-                    <button type="button" className={step} aria-label="Artır" disabled={line.qty >= MAX_QTY} onClick={() => setQty(line, line.qty + 1)}>
+                    <button type="button" className={step} aria-label="Artır" disabled={line.qty >= max} onClick={() => setQty(line, line.qty + 1)}>
                       <Plus size={16} />
                     </button>
                   </div>
                 ) : (
                   <span />
                 )}
-                <button type="button" className="min-h-11 text-[0.9375rem] text-gri underline-offset-4 hover:text-antrasit hover:underline" aria-label={`${item?.name ?? "Ürün"} sepetten çıkar`} onClick={() => removeLine(line)}>
+                <button type="button" className="min-h-11 text-[0.9375rem] text-gri underline-offset-4 hover:text-antrasit hover:underline" aria-label={`${item ? fullName(item) : "Ürün"} sepetten çıkar`} onClick={() => removeLine(line)}>
                   Çıkar
                 </button>
               </div>

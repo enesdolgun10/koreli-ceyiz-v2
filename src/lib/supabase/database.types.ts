@@ -23,7 +23,12 @@ type ProductRow = Timestamps & {
   old_price: number | null;
   images: string[];
   options: string[];
-  in_stock: boolean;
+  image_options: Record<string, string>;
+  brand: string | null;
+  /** null: adet girilmemiş, sayılmaz. */
+  stock: number | null;
+  /** Veritabanı stock alanından hesaplar, yazılamaz. */
+  readonly in_stock: boolean;
   is_active: boolean;
   sort_order: number;
 };

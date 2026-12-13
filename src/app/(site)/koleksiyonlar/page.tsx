@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { BrandLinks } from "@/components/brand-links";
 import { CollectionIndex } from "@/components/collection-index";
 import { PageHeading } from "@/components/page-heading";
-import { getCollections } from "@/lib/catalog";
+import { getBrands, getCollections } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Çeyiz ve ev tekstili koleksiyonları",
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CollectionsPage() {
-  const collections = await getCollections();
+  const [collections, brands] = await Promise.all([getCollections(), getBrands()]);
   return (
     <>
       <PageHeading crumbs={[{ name: "Koleksiyonlar", href: "/koleksiyonlar" }]} title="Koleksiyonlar" />
@@ -19,6 +20,14 @@ export default async function CollectionsPage() {
           <CollectionIndex collections={collections} />
         ) : (
           <p>Vitrini yeniliyoruz. Ürünler için bizi arayabilir ya da WhatsApp&apos;tan yazabilirsiniz.</p>
+        )}
+        {brands.length > 0 && (
+          <section className="mt-20 lg:mt-28" aria-labelledby="markalar-baslik">
+            <h2 id="markalar-baslik" className="mb-5 font-display text-[clamp(1.75rem,3.2vw,2.75rem)] leading-tight">
+              Markalar
+            </h2>
+            <BrandLinks brands={brands} />
+          </section>
         )}
       </div>
     </>

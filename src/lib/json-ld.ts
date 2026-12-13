@@ -1,4 +1,5 @@
 import type { StoreHours } from "./catalog";
+import { fullName } from "./brand";
 import { imageUrl } from "./images";
 import { site } from "./site";
 import type { Product } from "./supabase/database.types";
@@ -52,8 +53,9 @@ export function productJsonLd(product: Product, categoryName: string) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.name,
-    description: product.description ?? `${product.name}, ${categoryName}`,
+    name: fullName(product),
+    ...(product.brand && { brand: { "@type": "Brand", name: product.brand } }),
+    description: product.description ?? `${fullName(product)}, ${categoryName}`,
     image: product.images.map(imageUrl),
     sku: String(product.id),
     category: categoryName,

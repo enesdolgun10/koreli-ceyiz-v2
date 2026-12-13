@@ -1,16 +1,17 @@
 -- Sipariş kuralları denemesi. Supabase SQL Editor'a yapıştırıp çalıştırın.
 -- Sondaki hata bilerek verilir: hiçbir kayıt kalmaz, sonuç hata mesajında yazar.
--- Beklenen: kapali=KC_KAPALI; siparis=3150.00/100.00; bedava=0.00; ic not gizli; fiyat=KC_FIYAT; secenek=KC_SECENEK:900000001;
+-- Beklenen: kapali=KC_KAPALI; siparis=3150.00/100.00; bedava=0.00; foto=bej/sari; ic not gizli; fiyat=KC_FIYAT; secenek=KC_SECENEK:900000001;
 --           onaysiz=KC_FORM; stok=KC_URUN:900000002; anon okuyamaz; uye okur=0; admin okur=2; admin durum degistirir=1; admin tutar degistiremez;
---           odenmis iptal=false; iptal=true/iptal; ikinci iptal=false
+--           odenmis iptal=false; iptal=true/iptal; ikinci iptal=false;
+--           ad=Marka Renkli; stok 10: siparisler=5, fazla=KC_STOK:900000001, iptal=8, geri=5, anon stok degistiremez
 do $$
 declare
-  r text := ''; n int; t uuid; t2 uuid; o jsonb;
+  r text := ''; stocks text := ''; n int; t uuid; t2 uuid; o jsonb;
   base jsonb := '{"accepted":"true","name":"Ayşe Deneme","phone":"0532 000 00 00","email":"a@ornek.test","city":"İzmir","district":"Bornova","address":"Deneme mahallesi 1. sokak no 2"}';
 begin
   insert into public.categories (id, name, slug) values (900000001, 'Deneme', 'siparis-deneme');
-  insert into public.products (id, category_id, name, slug, price, options, in_stock)
-  values (900000001, 900000001, 'Renkli', 'siparis-renkli', 1525, '{Sarı,Bej}', true), (900000002, 900000001, 'Tukendi', 'siparis-tukendi', 10, '{}', false);
+  insert into public.products (id, category_id, brand, name, slug, price, options, stock, images, image_options)
+  values (900000001, 900000001, 'Marka', 'Renkli', 'siparis-renkli', 1525, '{Sarı,Bej}', 10, '{sari,detay,bej}', '{"sari":"Sarı","bej":"Bej"}'), (900000002, 900000001, null, 'Tukendi', 'siparis-tukendi', 10, '{}', 0, '{}', '{}');
   insert into public.settings (key, value) values ('shop_open', '0'), ('company_title', 'X'), ('iban', 'TR1'), ('shipping_fee', '100'), ('shipping_free_over', '4000')
   on conflict (key) do update set value = excluded.value;
 
@@ -29,6 +30,7 @@ begin
   r := r || '; siparis=' || (o ->> 'total') || '/' || (o ->> 'shipping');
   t2 := public.place_order(base || '{"total":"4575","items":[{"id":900000001,"qty":3,"option":"Bej"}]}');
   r := r || '; bedava=' || (public.get_order(t2) ->> 'shipping');
+  r := r || '; foto=' || (public.get_order(t2) #>> '{items,0,image}') || '/' || (o #>> '{items,0,image}');
   r := r || case when o ? 'admin_note' then '; ic not ACIK' else '; ic not gizli' end;
   begin
     perform public.place_order(base || '{"total":"1","items":[{"id":900000001,"qty":2,"option":"Sarı"}]}');
@@ -49,6 +51,14 @@ begin
     perform public.place_order(base || '{"total":"110","items":[{"id":900000002,"qty":1}]}');
     r := r || '; stok=ALDI';
   exception when raise_exception then r := r || '; stok=' || sqlerrm;
+  end;
+  select stock into n from public.products where id = 900000001;
+  stocks := 'siparisler=' || n;
+  begin
+    -- İki renk ayrı ayrı yeter, birlikte yetmez.
+    perform public.place_order(base || '{"total":"9150","items":[{"id":900000001,"qty":3,"option":"Sarı"},{"id":900000001,"qty":3,"option":"Bej"}]}');
+    stocks := stocks || ', fazla=ALDI';
+  exception when raise_exception then stocks := stocks || ', fazla=' || sqlerrm;
   end;
   begin
     select count(*) into n from public.orders;
@@ -81,6 +91,21 @@ begin
   set local role anon;
   r := r || '; odenmis iptal=' || public.cancel_order(t) || '; iptal=' || public.cancel_order(t2);
   r := r || '/' || (public.get_order(t2) ->> 'status') || '; ikinci iptal=' || public.cancel_order(t2);
+  reset role;
+
+  r := r || '; ad=' || (o #>> '{items,0,name}') || '; stok 10: ' || stocks;
+  select stock into n from public.products where id = 900000001;
+  r := r || ', iptal=' || n;
+  update public.orders set status = 'yeni' where token = t2;
+  select stock into n from public.products where id = 900000001;
+  r := r || ', geri=' || n;
+  set local role anon;
+  begin
+    update public.products set stock = 99 where id = 900000001;
+    get diagnostics n = row_count;
+    r := r || ', anon stok degistirir=' || n;
+  exception when insufficient_privilege then r := r || ', anon stok degistiremez';
+  end;
   reset role;
 
   raise exception 'SONUC (hepsi geri alindi): %', r;

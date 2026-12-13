@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import { cropAndUpload, preparePhoto, releasePhoto, type CropArea, type PreparedPhoto } from "@/lib/admin/process-image";
 import { imageUrl } from "@/lib/images";
+import { colorName, type ImageOptions } from "@/lib/options";
+import { ChoiceSelect } from "./choice-select";
 import { useNotify } from "./toast";
 
 type Props = {
@@ -17,6 +19,8 @@ type Props = {
   error?: string;
   /** Fotoğraf yokken sitede yerine görünen: kırpılıp kalıcı yapılabilir. */
   fallback?: string | null;
+  /** Verilirse her fotoğrafın altında renk seçilir. */
+  colors?: { values: ImageOptions; choices: string[]; onChange: (image: string, color: string) => void };
 };
 
 /** Yeni seçilen dosya ya da depodaki kayıtlı fotoğrafın yolu. */
@@ -26,7 +30,7 @@ type Job = File | string;
 const SHARP_WIDTH = 600;
 
 /** Fotoğraf seç, ışığını düzelt, 3:4 kırp, küçült, yükle. Birden çok seçilirse sırayla kırpılır. Kayıtlı fotoğraf da yeniden kırpılır. */
-export function ImagePicker({ folder, images, max, onChange, onBusy, error, fallback }: Props) {
+export function ImagePicker({ folder, images, max, onChange, onBusy, error, fallback, colors }: Props) {
   const notify = useNotify();
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,6 +99,7 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error, fall
     try {
       const path = await cropAndUpload(source, area, folder, recrop);
       onChange((list) => (max === 1 ? [path] : recrop ? list.map((ref) => (ref === current ? path : ref)) : [...list, path]));
+      if (recrop && colors?.values[current]) colors.onChange(path, colors.values[current]);
       setQueue(queue.slice(1));
     } catch (reason) {
       // Pencere açık kalır: kullanıcı aynı fotoğrafı yeniden deneyebilir.
@@ -139,6 +144,19 @@ export function ImagePicker({ folder, images, max, onChange, onBusy, error, fall
             <button type="button" className={cropButton} disabled={!!current} aria-label={`${i + 1}. fotoğrafı kırp`} onClick={() => recropStored(image)}>
               <Crop size={17} /> Kırp
             </button>
+            {colors && (
+              <ChoiceSelect
+                label={`${i + 1}. fotoğrafın rengi`}
+                value={colors.values[image] ?? ""}
+                choices={colors.choices}
+                onChange={(color) => colors.onChange(image, color)}
+                tidy={colorName}
+                none="Renk yok"
+                add="Yeni renk yaz…"
+                placeholder="Rengi yazın"
+                className="block h-11 w-full border border-t-0 border-antrasit/15 bg-white px-2 text-base"
+              />
+            )}
           </li>
         ))}
         {images.length === 0 && fallback && (

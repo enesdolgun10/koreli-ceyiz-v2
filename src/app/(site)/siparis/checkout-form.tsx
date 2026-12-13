@@ -7,9 +7,11 @@ import { AddressFields, Label } from "@/components/shop/address-fields";
 import { Totals } from "@/components/shop/totals";
 import { useCartItems, type Shipping } from "@/components/shop/use-cart-items";
 import { loadAccount, type CheckoutAccount } from "@/lib/account/actions";
+import { fullName } from "@/lib/brand";
 import { clearCart } from "@/lib/cart";
 import { placeOrder, type CheckoutResult } from "@/lib/checkout-actions";
 import { formatPrice } from "@/lib/price";
+import { forgetSearchIndex } from "@/lib/search-index";
 
 type Failure = Extract<CheckoutResult, { ok: false }>;
 
@@ -53,7 +55,7 @@ function OrderFields({ shipping, deliveryDays, preInfo, account }: Props & { acc
   if (rows.length === 0 || blocked) {
     return (
       <div className="max-w-xl text-[1.0625rem] leading-relaxed">
-        <p>{rows.length ? "Sepetinizdeki bir ürün artık satışta değil. Çıkarıp devam edebilirsiniz." : "Sepetiniz boş. Sipariş için önce ürün ekleyin."}</p>
+        <p>{rows.length ? "Sepetinizdeki bir ürün tükendi ya da istediğiniz kadar kalmadı. Sepette düzeltip devam edebilirsiniz." : "Sepetiniz boş. Sipariş için önce ürün ekleyin."}</p>
         <Link href={rows.length ? "/sepet" : "/koleksiyonlar"} className="dugme mt-7">
           {rows.length ? "Sepete dön" : "Koleksiyonları gör"}
         </Link>
@@ -87,6 +89,7 @@ function OrderFields({ shipping, deliveryDays, preInfo, account }: Props & { acc
       // Yanıt kaybolmuş olabilir; ikinci siparişe yol açmamak için bunu açıkça söyle.
       result = { ok: false, error: "Bağlantı koptu, siparişin alınıp alınmadığını bilemiyoruz. Yeniden göndermeden önce WhatsApp'tan sorabilirsiniz." };
     }
+    forgetSearchIndex();
     if (result.ok) {
       setState("done");
       clearCart();
@@ -172,7 +175,7 @@ function OrderFields({ shipping, deliveryDays, preInfo, account }: Props & { acc
           {rows.map(({ line, item }) => (
             <li key={`${line.id}-${line.option}`} className="flex justify-between gap-5">
               <span>
-                {item!.name}
+                {fullName(item!)}
                 <span className="block text-[0.9375rem] text-gri">{[line.option, `${line.qty} adet`].filter(Boolean).join(", ")}</span>
               </span>
               <span className="shrink-0">{formatPrice(item!.price * line.qty)}</span>

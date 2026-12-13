@@ -1,13 +1,17 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { brandsOf } from "./brand";
 import { discountPercent } from "./price";
+import { optionImage } from "./options";
 import { parseShop, type Shop } from "./shop";
+import { slugify } from "./slug";
 import { publicClient } from "./supabase/public";
 import type { Category, Product } from "./supabase/database.types";
 
 export type ProductCardData = {
   id: number;
   slug: string;
+  brand: string | null;
   name: string;
   price: number;
   oldPrice: number | null;
@@ -26,6 +30,7 @@ export type StoreHours = { weekdays: string; sunday: string };
 const toCard = (p: Product): ProductCardData => ({
   id: p.id,
   slug: p.slug,
+  brand: p.brand,
   name: p.name,
   price: p.price,
   oldPrice: p.old_price,
@@ -77,6 +82,17 @@ export async function getCollectionPage(slug: string) {
   return { category, products: products.filter((p) => p.category_id === category.id).map(toCard) };
 }
 
+export async function getBrandPage(slug: string) {
+  const { products } = await getCatalog();
+  const brand = brandsOf(products).find((b) => b.slug === slug);
+  if (!brand) return null;
+  return { brand, products: products.filter((p) => p.brand && slugify(p.brand) === slug).map(toCard) };
+}
+
+export async function getBrands() {
+  return brandsOf((await getCatalog()).products);
+}
+
 export async function getProductPage(slug: string) {
   const { categories, products } = await getCatalog();
   const product = products.find((p) => p.slug === slug);
@@ -106,6 +122,7 @@ export async function getAllSlugs() {
   return {
     categories: categories.map((c) => ({ slug: c.slug, updatedAt: c.updated_at, empty: !products.some((p) => p.category_id === c.id) })),
     products: products.map((p) => ({ slug: p.slug, updatedAt: p.updated_at, images: p.images })),
+    brands: brandsOf(products),
   };
 }
 
@@ -113,7 +130,13 @@ export async function getAllSlugs() {
 export async function getSearchIndex() {
   const { categories, products } = await getCatalog();
   const names = new Map(categories.map((c) => [c.id, c.name]));
-  return products.map((p) => ({ ...toCard(p), category: names.get(p.category_id) ?? "" }));
+  return products.map((p) => ({
+    ...toCard(p),
+    category: names.get(p.category_id) ?? "",
+    stock: p.stock,
+    // Sepette seçilen rengin fotoğrafı görünsün.
+    optionImages: Object.fromEntries(p.options.flatMap((option) => optionImage(p.images, p.image_options, option) ?? []).map((image) => [p.image_options[image], image])),
+  }));
 }
 
 async function getSettings(): Promise<Record<string, string | undefined>> {

@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
-import { useRef, useState, ViewTransition, type KeyboardEvent, type MouseEvent } from "react";
+import { useImperativeHandle, useRef, useState, ViewTransition, type KeyboardEvent, type MouseEvent } from "react";
 import { imageUrl } from "@/lib/images";
+import { useChoice } from "./shop/product-choice";
 
 type Point = { x: number; y: number };
 
@@ -12,7 +13,8 @@ function relativePoint(event: MouseEvent<HTMLElement>): Point {
   return { x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 };
 }
 
-export function Gallery({ id, name, images }: { id: number; name: string; images: string[] }) {
+export function Gallery({ id, name }: { id: number; name: string }) {
+  const { images, imageOptions, showPhoto } = useChoice();
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [zoom, setZoom] = useState<Point | null>(null);
@@ -27,6 +29,8 @@ export function Gallery({ id, name, images }: { id: number; name: string; images
     const el = strip.current;
     el?.scrollTo({ left: target * el.clientWidth, behavior: smooth ? "smooth" : "instant" });
   };
+  useImperativeHandle(showPhoto, () => go);
+  const alt = (i: number) => [name, imageOptions[images[i]], i > 0 && `${i + 1}. fotoğraf`].filter(Boolean).join(", ");
   const onKeys = (event: KeyboardEvent) => {
     if (!many) return;
     if (event.key === "ArrowRight") go(index + 1, false);
@@ -67,7 +71,7 @@ export function Gallery({ id, name, images }: { id: number; name: string; images
               >
                 <Image
                   src={imageUrl(image)}
-                  alt={i === 0 ? name : `${name}, ${i + 1}. fotoğraf`}
+                  alt={alt(i)}
                   fill
                   sizes="(min-width: 1024px) 45vw, 100vw"
                   loading={i === 0 ? "eager" : "lazy"}
@@ -81,6 +85,7 @@ export function Gallery({ id, name, images }: { id: number; name: string; images
         <span className="pointer-events-none absolute top-3 left-3 grid size-11 place-items-center rounded-full bg-keten/90" aria-hidden="true">
           <ZoomIn size={18} strokeWidth={1.6} />
         </span>
+        {imageOptions[images[index]] && <p className="pointer-events-none absolute bottom-3 left-3 max-w-[60%] bg-keten/90 px-2.5 py-1 text-sm">{imageOptions[images[index]]}</p>}
         {many && (
           <p className="absolute right-3 bottom-3 bg-keten/90 px-2.5 py-1 text-sm tabular-nums" aria-live="polite">
             <span className="sr-only">Fotoğraf </span>

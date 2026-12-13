@@ -85,6 +85,6 @@ describe("shopSchema", () => {
 });
 
 it("seçenekler virgülle ayrılır, tekrar edenler düşer", () => {
-  const input = { name: "x", categoryId: 1, price: "10", oldPrice: "", description: "", images: [], inStock: true, isActive: false };
+  const input = { name: "x", categoryId: 1, price: "10", oldPrice: "", description: "", images: [], imageOptions: {}, brand: "", stock: "5", isActive: false };
   expect(productSchema.parse({ ...input, options: " Sarı, Bej ,Sarı,\nAçık  yeşil," }).options).toEqual(["Sarı", "Bej", "Açık yeşil"]);
 });

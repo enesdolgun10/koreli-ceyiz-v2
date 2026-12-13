@@ -9,7 +9,9 @@ const product: ProductInput = {
   description: " ",
   options: "",
   images: ["urun/abc-1.webp"],
-  inStock: true,
+  imageOptions: {},
+  brand: "",
+  stock: "5",
   isActive: true,
 };
 const errorsOf = (patch: Partial<ProductInput>) => {

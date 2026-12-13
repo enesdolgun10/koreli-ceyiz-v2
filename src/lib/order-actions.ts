@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { queueOrderMails } from "./notify";
 import { publicClient } from "./supabase/public";
 
@@ -12,6 +12,7 @@ export async function cancelOrder(token: string): Promise<string | undefined> {
     return "Sipariş iptal edilemedi. Tekrar deneyin, olmazsa WhatsApp'tan yazın.";
   }
   if (!cancelled) return "Bu siparişin durumu az önce değişmiş. Sayfayı yenileyin, iptal için WhatsApp'tan yazın.";
+  updateTag("products"); // Adetler stoğa döndü.
   await queueOrderMails(token, ["iptal"]);
   refresh();
 }

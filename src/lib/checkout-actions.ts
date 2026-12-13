@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { saveAddress } from "./account/actions";
 import { checkoutSchema, type CheckoutInput } from "./checkout-schema";
 import { queueOrderMails } from "./notify";
@@ -13,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   KC_FORM: "Bilgilerde eksik var. Alanları kontrol edip tekrar deneyin.",
   KC_YOGUN: "Kısa sürede çok sipariş denemesi oldu. Biraz bekleyip tekrar deneyin ya da WhatsApp'tan yazın.",
   KC_URUN: "Sepetinizdeki bir ürün az önce tükendi. Sepetten çıkarıp devam edebilirsiniz.",
+  KC_STOK: "Sepetinizdeki bir ürün stokta istediğiniz kadar kalmadı. Sepetten adedini azaltıp devam edebilirsiniz.",
   KC_SECENEK: "Sepetinizdeki bir ürünün seçtiğiniz rengi ya da modeli artık yok. Sepetten çıkarıp yeniden ekleyin.",
   KC_FIYAT: "Fiyat ya da kargo ücreti az önce değişti. Sayfayı yenileyip yeni tutarı görün.",
 };
@@ -33,6 +35,7 @@ export async function placeOrder(input: CheckoutInput, remember = false): Promis
     console.error("Sipariş kaydedilemedi", error);
     return { ok: false, error: "Sipariş kaydedilemedi. Tekrar deneyin, olmazsa WhatsApp'tan yazın." };
   }
+  updateTag("products"); // Stok azaldı.
   // Adresin kaydedilememesi alınmış siparişi bozmaz; nedenini saveAddress kayda geçirir.
   if (remember) await saveAddress(parsed.data);
   await queueOrderMails(data, ["yeni", "alindi"]);

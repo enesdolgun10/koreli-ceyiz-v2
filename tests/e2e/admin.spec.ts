@@ -29,6 +29,7 @@ test("ürün fotoğrafla eklenir, sitede görünür, düzenlenir, gizlenir ve si
   // Boş form: hatalar alanların yanında.
   await page.getByRole("button", { name: "Ürünü ekle" }).click();
   await expect(page.getByText("Ürün adını yazın")).toBeVisible();
+  await expect(page.getByText("Stok adedini yazın. Ürün kalmadıysa 0")).toBeVisible();
   await expect(page.getByText("Sitede görünmesi için en az bir fotoğraf ekleyin")).toBeVisible();
 
   // İki fotoğraf art arda kırpılır.
@@ -53,6 +54,7 @@ test("ürün fotoğrafla eklenir, sitede görünür, düzenlenir, gizlenir ve si
 
   await page.getByRole("textbox", { name: "Ürün adı" }).fill("Gülşah nevresim");
   await page.getByRole("combobox", { name: /^Kategori(?!ye)/ }).selectOption({ label: "Havlular" });
+  await page.getByRole("textbox", { name: "Stok adedi" }).fill("4");
   await page.getByRole("textbox", { name: "Satış fiyatı (TL)" }).fill("2.950");
   await page.getByRole("textbox", { name: "Eski fiyat (TL)" }).fill("3.500");
   await page.getByRole("button", { name: "Ürünü ekle" }).click();
@@ -94,6 +96,145 @@ test("ürün fotoğrafla eklenir, sitede görünür, düzenlenir, gizlenir ve si
   await confirm.getByRole("button", { name: "Sil" }).click();
   await expect(page.getByText("“Gülşah nevresim takımı” silindi.")).toBeVisible();
   expect((await fetch(src)).status).toBe(404);
+});
+
+test("fotoğrafa yazılan renk sitede seçenek olur", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByRole("link", { name: "Yeni ürün" }).click();
+  await expect(page.getByRole("heading", { name: "Yeni ürün" })).toBeVisible();
+  const colors = ["#d8b13c", "#cdbb9a", "#e0bd50", "#777777"];
+  await page.getByLabel("Fotoğraf dosyası").setInputFiles(await Promise.all(colors.map(async (color, i) => ({ name: `${i}.jpg`, mimeType: "image/jpeg", buffer: await photo(color) }))));
+  const crop = page.getByRole("dialog", { name: "Fotoğrafı kırp" });
+  for (let left = colors.length; left > 0; left--) {
+    if (left > 1) await expect(crop.getByText(`${left} fotoğraf kaldı`)).toBeVisible();
+    else await expect(crop.getByText("fotoğraf kaldı")).toBeHidden();
+    await crop.getByRole("button", { name: "Kırp ve yükle" }).click();
+  }
+  await expect(crop).toBeHidden();
+
+  const color = (nr: number) => page.getByRole("combobox", { name: `${nr}. fotoğrafın rengi` });
+  const write = async (nr: number, text: string) => {
+    await color(nr).selectOption({ label: "Yeni renk yaz…" });
+    await page.getByRole("textbox", { name: `${nr}. fotoğrafın rengi` }).fill(text);
+  };
+  await write(1, "sarı");
+  await page.keyboard.press("Enter"); // Formu göndermez.
+  await expect(color(1)).toHaveValue("Sarı");
+  await write(2, "BEJ");
+  await page.getByRole("textbox", { name: "Ürün adı" }).fill("Renkli pike");
+  await expect(color(2)).toHaveValue("Bej");
+  await color(3).selectOption("Sarı");
+  await page.getByRole("combobox", { name: /^Kategori(?!ye)/ }).selectOption({ label: "Havlular" });
+  await page.getByRole("textbox", { name: "Stok adedi" }).fill("4");
+  await page.getByRole("textbox", { name: "Satış fiyatı (TL)" }).fill("1500");
+  await page.getByRole("textbox", { name: "Fotoğrafı olmayan seçenekler" }).fill("Yeşil");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Ürünü ekle" }).click();
+  await expect(page.getByText("“Renkli pike” eklendi ve sitede yayında.")).toBeVisible();
+
+  // Kırpılan fotoğraf rengini korur, elle yazılan seçenek kendi alanında kalır.
+  await page.getByRole("link", { name: "Renkli pike düzenle" }).click();
+  await expect(page.getByRole("textbox", { name: "Fotoğrafı olmayan seçenekler" })).toHaveValue("Yeşil");
+  await page.getByRole("button", { name: "2. fotoğrafı kırp" }).click();
+  await crop.getByRole("button", { name: "Kırp", exact: true }).click();
+  await expect(crop).toBeHidden();
+  await expect(color(2)).toHaveValue("Bej");
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.getByText("“Renkli pike” kaydedildi.")).toBeVisible();
+
+  // Sitede: renk seçilince o rengin fotoğrafı gelir, WhatsApp mesajına rengi yazılır.
+  await page.goto("/urun/renkli-pike");
+  expect(await page.getByRole("radio").evaluateAll((list) => list.map((input) => input.parentElement?.textContent))).toEqual(["Sarı", "Bej", "Yeşil"]);
+  await expect(page.getByText("1 / 4")).toBeVisible();
+  await page.getByRole("radio", { name: "Bej" }).check({ force: true });
+  await expect(page.getByText("2 / 4")).toBeVisible();
+  const link = await page.getByRole("link", { name: "WhatsApp'tan bilgi al" }).getAttribute("href");
+  expect(new URL(link!).searchParams.get("text")).toContain("Seçenek: Bej");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const index = (await (await page.request.get("/arama-dizini")).json()) as { name: string; images: string[]; optionImages: Record<string, string> }[];
+  const item = index.find((row) => row.name === "Renkli pike")!;
+  expect(Object.keys(item.optionImages)).toEqual(["Sarı", "Bej"]);
+  expect(item.optionImages["Bej"]).toBe(item.images[1]);
+});
+
+test("marka ayrı girilir, sonraki üründe listeden seçilir; sitede markaya göre süzülür ve aranır", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  const brand = page.getByRole("combobox", { name: "Marka", exact: true });
+  const start = async () => {
+    await page.getByRole("link", { name: "Yeni ürün" }).click();
+    await expect(page.getByRole("heading", { name: "Yeni ürün" })).toBeVisible();
+    await page.getByLabel("Fotoğraf dosyası").setInputFiles({ name: "bir.jpg", mimeType: "image/jpeg", buffer: await photo("#966842") });
+    await page.getByRole("button", { name: "Kırp ve yükle" }).click();
+    await expect(page.getByRole("img", { name: "1. fotoğraf" })).toBeVisible();
+    await page.getByRole("combobox", { name: /^Kategori(?!ye)/ }).selectOption({ label: "Havlular" });
+    await page.getByRole("textbox", { name: "Satış fiyatı (TL)" }).fill("900");
+    await page.getByRole("textbox", { name: "Stok adedi" }).fill("2");
+  };
+  await start();
+  await brand.selectOption({ label: "Yeni marka yaz…" });
+  await page.getByRole("textbox", { name: "Marka", exact: true }).fill("ÖZDİLEK");
+  await page.keyboard.press("Enter");
+  await expect(brand).toHaveValue("Özdilek");
+  await page.getByRole("textbox", { name: "Ürün adı" }).fill("ÇİFT KİŞİLİK HAVLU SETİ");
+  await page.getByRole("button", { name: "Ürünü ekle" }).click();
+  await expect(page.getByText("“Özdilek Çift kişilik havlu seti” eklendi ve sitede yayında.")).toBeVisible();
+
+  // İkinci üründe marka listededir; alışkanlıkla ada yazılsa da ayrılır.
+  await start();
+  expect(await brand.locator("option").allTextContents()).toEqual(["Markasız", "Özdilek", "Yeni marka yaz…"]);
+  const name = page.getByRole("textbox", { name: "Ürün adı" });
+  await name.fill("ozdilek banyo havlusu");
+  await name.blur();
+  await expect(name).toHaveValue("Banyo havlusu");
+  await expect(brand).toHaveValue("Özdilek");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Ürünü ekle" }).click();
+  await expect(page.getByText("“Özdilek Banyo havlusu” eklendi ve sitede yayında.")).toBeVisible();
+  await page.getByRole("combobox", { name: "Markaya göre süz" }).selectOption("Özdilek");
+  await expect(page.getByText("2 ürün", { exact: true })).toBeVisible();
+
+  // Form açıkken satılan adet, yalnızca fiyat değiştirilince geri gelmez.
+  await page.getByRole("link", { name: "Özdilek Banyo havlusu düzenle" }).click();
+  await expect(page.getByRole("textbox", { name: "Stok adedi" })).toHaveValue("2");
+  const token = await (await fetch(`${MOCK}/auth/v1/token?grant_type=password`, { method: "POST", body: JSON.stringify(TEST_ADMIN) })).json();
+  const row = `${MOCK}/rest/v1/products?slug=eq.ozdilek-banyo-havlusu`;
+  const headers = { authorization: `Bearer ${token.access_token}` };
+  await fetch(row, { method: "PATCH", headers, body: JSON.stringify({ stock: 1 }) });
+  await page.getByRole("textbox", { name: "Satış fiyatı (TL)" }).fill("950");
+  await page.getByRole("button", { name: "Değişiklikleri kaydet" }).click();
+  await expect(page.getByText("“Özdilek Banyo havlusu” kaydedildi.")).toBeVisible();
+  expect((await (await fetch(row, { headers })).json())[0]).toMatchObject({ stock: 1, price: 950, brand: "Özdilek", name: "Banyo havlusu" });
+
+  // Kategoride süzülür.
+  await page.goto("/kategori/havlular");
+  const list = page.locator("main article").filter({ visible: true }); // Next gezilen sayfayı gizli tutar.
+  const all = await list.count();
+  expect(all).toBeGreaterThan(2);
+  await page.getByRole("combobox", { name: "Marka:" }).selectOption("Özdilek");
+  await expect(list).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // Ürün sayfasından markanın sayfasına gidilir.
+  await page.goto("/urun/ozdilek-banyo-havlusu");
+  await expect(page).toHaveTitle(/^Özdilek Banyo havlusu/);
+  await expect(page.getByText("Son 1 adet.")).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).getByRole("link", { name: "Özdilek" }).click();
+  await expect(page).toHaveURL("/marka/ozdilek");
+  await expect(page.getByRole("heading", { name: "Özdilek", level: 1 })).toBeVisible();
+  await expect(list).toHaveCount(2);
+  expect((await page.request.get("/marka/olmayan")).status()).toBe(404);
+  expect(await (await page.request.get("/sitemap.xml")).text()).toContain("/marka/ozdilek");
+
+  // Aramada marka hem yazılarak hem listeden bulunur.
+  await page.getByRole("button", { name: "Ürün ara" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ürün ara" });
+  await expect(dialog.getByRole("link", { name: "Özdilek", exact: true })).toBeVisible();
+  await dialog.getByRole("searchbox").fill("ozdilek banyo");
+  await expect(dialog.getByRole("link", { name: /Özdilek Banyo havlusu/ })).toBeVisible();
 });
 
 test("kategori: içinde ürün varken silinmez, boşken silinir", async ({ page }) => {
@@ -172,6 +313,7 @@ test("kayıtlı fotoğraf yeniden kırpılır, kapaksız kategori ürün fotoğr
 
   // Ürün: ikinci fotoğraf kırpılınca sırası değişmez.
   await page.goto("/admin/urun/11");
+  await page.getByRole("textbox", { name: "Stok adedi" }).fill("40"); // Örnek ürünün adedi girilmemiş.
   await page.getByRole("button", { name: "2. fotoğrafı kırp" }).click();
   await confirm.click();
   await expect(crop).toBeHidden();
@@ -235,9 +377,9 @@ test("büyük harfli ad düzelir, ekran görüntüsü ayıklanır", async ({ pag
   await login(page);
   await page.getByRole("link", { name: "Yeni ürün" }).click();
   const name = page.getByRole("textbox", { name: "Ürün adı" });
-  await name.fill("ÖZDİLEK SHINE CEYIZ SETİ");
+  await name.fill("HOBBY SHINE CEYIZ SETİ");
   await name.blur();
-  await expect(name).toHaveValue("Özdilek Shine çeyiz seti");
+  await expect(name).toHaveValue("Hobby Shine çeyiz seti");
 
   const info = page.getByRole("textbox", { name: "Açıklama" });
   await info.fill("YASTIK KILIFI: 50X70 CM");

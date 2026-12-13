@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { BrandLinks } from "./brand-links";
 import { useDeferredValue, useMemo, useState, type MouseEvent, type RefObject } from "react";
+import { brandsOf } from "@/lib/brand";
 import { imageUrl } from "@/lib/images";
 import { formatPrice } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
@@ -23,6 +25,7 @@ export function SearchDialog({
   const deferred = useDeferredValue(query);
   const { status, items } = useSearchIndex(opened);
   const results = useMemo(() => searchProducts(items, deferred), [items, deferred]);
+  const brands = useMemo(() => brandsOf(items), [items]);
   const typed = deferred.trim().length > 0;
 
   return (
@@ -34,7 +37,7 @@ export function SearchDialog({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Nevresim, havlu, çeyiz seti…"
+            placeholder="Nevresim, havlu, marka…"
             aria-label="Aranacak kelime"
             className="min-w-0 flex-1 bg-transparent py-3 font-display text-[clamp(1.5rem,5vw,2.75rem)] outline-none placeholder:text-gri/60 [&::-webkit-search-cancel-button]:hidden"
           />
@@ -44,6 +47,12 @@ export function SearchDialog({
         </div>
         <div className="overflow-y-auto overscroll-contain" aria-live="polite">
           {status === "error" && <p className="py-6">Ürün listesi yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.</p>}
+          {!typed && brands.length > 0 && (
+            <div className="py-6">
+              <p className="mb-2 text-gri">Markaya göre bakın</p>
+              <BrandLinks brands={brands} />
+            </div>
+          )}
           {status === "loading" && typed && <p className="py-6 text-gri">Ürünler yükleniyor…</p>}
           {status === "ready" && typed && results.length === 0 && (
             <p className="py-6">
@@ -63,7 +72,10 @@ export function SearchDialog({
                       {item.images[0] && <Image src={imageUrl(item.images[0])} alt="" fill sizes="96px" className="object-cover" />}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate font-medium group-hover:text-kahve-koyu">{item.name}</span>
+                      <span className="line-clamp-2 leading-snug font-medium group-hover:text-kahve-koyu">
+                        {item.brand && <span className="font-display text-lg leading-none font-normal text-kahve-koyu">{item.brand} </span>}
+                        {item.name}
+                      </span>
                       <span className="block truncate text-sm text-gri">{item.category}</span>
                       <span className="block text-sm font-semibold">{formatPrice(item.price)}</span>
                     </span>

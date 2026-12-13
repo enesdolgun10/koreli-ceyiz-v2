@@ -3,6 +3,7 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
+import { fullName, sameBrand } from "@/lib/brand";
 import { BUCKET } from "@/lib/images";
 import { sendMail } from "@/lib/mail";
 import { siteOrigin } from "@/lib/notify";
@@ -84,13 +85,19 @@ export async function signOut() {
   redirect("/admin/giris");
 }
 
-export async function saveProduct(id: number | null, input: ProductInput): Promise<ActionResult> {
+/** seenStock: form açılırken yazan adet. Değiştirilmediyse yazılmaz, bu arada gelen siparişin düştüğü adet geri gelmesin. */
+export async function saveProduct(id: number | null, input: ProductInput, seenStock: string): Promise<ActionResult> {
   const db = await getAdminDb();
   if (!db) return SIGNED_OUT;
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const value = parsed.data;
+  const known = await db.from("products").select("brand");
+  if (known.error) return failed("Markalar okunamadı", known.error);
+  const brand = value.brand && (known.data.find((row) => row.brand && sameBrand(row.brand, value.brand!))?.brand ?? value.brand);
+  const name = fullName({ brand, name: value.name });
   const row = {
+    brand,
     name: value.name,
     category_id: value.categoryId,
     price: value.price,
@@ -98,15 +105,15 @@ export async function saveProduct(id: number | null, input: ProductInput): Promi
     description: value.description,
     images: value.images,
     options: value.options,
-    in_stock: value.inStock,
+    image_options: value.imageOptions,
     is_active: value.isActive,
   };
 
   if (id === null) {
-    const error = await insertWithSlug(db, "products", value.name, (slug) => db.from("products").insert({ ...row, slug }));
+    const error = await insertWithSlug(db, "products", name, (slug) => db.from("products").insert({ ...row, stock: value.stock, slug }));
     if (error) return failed("Ürün eklenemedi", error);
     updateTag("products");
-    return { ok: true, message: value.isActive ? `“${value.name}” eklendi ve sitede yayında.` : `“${value.name}” eklendi, sitede gizli.` };
+    return { ok: true, message: value.isActive ? `“${name}” eklendi ve sitede yayında.` : `“${name}” eklendi, sitede gizli.` };
   }
 
   if (!isId(id)) return { ok: false, error: "Geçersiz ürün." };
@@ -114,31 +121,31 @@ export async function saveProduct(id: number | null, input: ProductInput): Promi
   if (before.error) return failed("Ürün okunamadı", before.error);
   if (!before.data) return { ok: false, error: "Bu ürün silinmiş. Listeye dönün." };
   // Ad değişse de adres (slug) aynı kalır: paylaşılan linkler ve Google sıralaması bozulmaz.
-  const { error } = await db.from("products").update(row).eq("id", id).select("id").single();
+  const { error } = await db.from("products").update(String(value.stock) === seenStock ? row : { ...row, stock: value.stock }).eq("id", id).select("id").single();
   if (error) return failed("Ürün kaydedilemedi", error);
   updateTag("products");
   const warning = await removeImages(db, before.data.images.filter((ref) => !value.images.includes(ref)));
-  return { ok: true, message: `“${value.name}” kaydedildi.`, warning };
+  return { ok: true, message: `“${name}” kaydedildi.`, warning };
 }
 
 export async function setProductVisibility(id: number, isActive: boolean): Promise<ActionResult> {
   const db = await getAdminDb();
   if (!db) return SIGNED_OUT;
   if (!isId(id)) return { ok: false, error: "Geçersiz ürün." };
-  const { data, error } = await db.from("products").update({ is_active: Boolean(isActive) }).eq("id", id).select("name").single();
+  const { data, error } = await db.from("products").update({ is_active: Boolean(isActive) }).eq("id", id).select("brand, name").single();
   if (error) return failed("Değiştirilemedi", error);
   updateTag("products");
-  return { ok: true, message: isActive ? `“${data.name}” sitede yayında.` : `“${data.name}” siteden gizlendi.` };
+  return { ok: true, message: isActive ? `“${fullName(data)}” sitede yayında.` : `“${fullName(data)}” siteden gizlendi.` };
 }
 
 export async function deleteProduct(id: number): Promise<ActionResult> {
   const db = await getAdminDb();
   if (!db) return SIGNED_OUT;
   if (!isId(id)) return { ok: false, error: "Geçersiz ürün." };
-  const { data, error } = await db.from("products").delete().eq("id", id).select("name, images").single();
+  const { data, error } = await db.from("products").delete().eq("id", id).select("brand, name, images").single();
   if (error) return failed("Ürün silinemedi", error);
   updateTag("products");
-  return { ok: true, message: `“${data.name}” silindi.`, warning: await removeImages(db, data.images) };
+  return { ok: true, message: `“${fullName(data)}” silindi.`, warning: await removeImages(db, data.images) };
 }
 
 export async function saveCategory(id: number | null, input: CategoryInput): Promise<ActionResult> {
@@ -241,6 +248,8 @@ export async function saveOrder(id: number, input: OrderInput, seen: OrderInput[
     .maybeSingle();
   if (error) return failed("Sipariş kaydedilemedi", error);
   if (!order) return { ok: false, error: "Siparişin durumu siz bakarken değişti, müşteri iptal etmiş olabilir. Sayfayı yenileyip yeniden bakın." };
+  // İptal edilince veritabanı adetleri stoğa geri ekler, vazgeçilince düşer.
+  if ((status === "iptal") !== (seen === "iptal")) updateTag("products");
 
   const message = `Sipariş ${id} kaydedildi.`;
   const cancelled = status === "iptal" && seen !== "iptal"; // Müşterinin kendi iptalinde e-posta gitmez.

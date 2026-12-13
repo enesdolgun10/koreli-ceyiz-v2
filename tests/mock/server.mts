@@ -26,9 +26,20 @@ function load(): Tables {
   const data = JSON.parse(readFileSync(file, "utf8")) as Tables;
   data.orders = [];
   data.customers = [];
-  for (const row of data.products) row.options ??= [];
+  for (const row of data.products) Object.assign(row, { options: row.options ?? [], image_options: row.image_options ?? {}, brand: row.brand ?? null, stock: row.stock ?? null });
+  for (const row of data.products) countStock(row);
   for (const rows of Object.values(data)) for (const row of rows) Object.assign(row, { created_at: now, updated_at: now });
   return data;
+}
+
+/** Veritabanında in_stock hesaplanan sütundur. */
+const countStock = (row: Row) => Object.assign(row, { in_stock: row.stock === null || (row.stock as number) > 0 });
+/** private.return_stock tetikleyicisi ve siparişteki düşüş. */
+function moveStock(items: Row[], direction: 1 | -1) {
+  for (const line of items) {
+    const product = tables.products.find((r) => r.id === line.id);
+    if (product && line.counted) countStock(Object.assign(product, { stock: Math.max(0, (product.stock as number) + direction * (line.qty as number)) }));
+  }
 }
 
 let tables = load();
@@ -72,11 +83,18 @@ function placeOrder(p: Record<string, string> & { items: { id: number; option: s
     if (!product) return `KC_URUN:${line.id}`;
     const options = product.options as string[];
     if (options.length ? !options.includes(line.option) : line.option) return `KC_SECENEK:${line.id}`;
-    items.push({ id: line.id, name: product.name, slug: product.slug, image: (product.images as string[])[0] ?? null, option: line.option, price: product.price, qty: line.qty });
+    const images = product.images as string[];
+    const colors = product.image_options as Record<string, string>;
+    items.push({ id: line.id, name: [product.brand, product.name].filter(Boolean).join(" "), slug: product.slug, image: images.find((i) => line.option && colors[i] === line.option) ?? images[0] ?? null, option: line.option, price: product.price, qty: line.qty, ...(product.stock !== null && { counted: true }) });
     subtotal += (product.price as number) * line.qty;
   }
   const shipping = settings.shipping_free_over && subtotal >= Number(settings.shipping_free_over) ? 0 : Number(settings.shipping_fee);
   if (Number(p.total) !== subtotal + shipping) return "KC_FIYAT";
+  for (const { id, stock } of tables.products) {
+    const wanted = items.reduce((sum, line) => sum + (line.id === id ? (line.qty as number) : 0), 0);
+    if (stock !== null && wanted > (stock as number)) return `KC_STOK:${id}`;
+  }
+  moveStock(items, -1);
   const stamp = new Date().toISOString();
   const token = randomUUID();
   tables.orders.push({
@@ -204,6 +222,7 @@ createServer(async (req, res) => {
       }
       if (url.pathname.endsWith("/cancel_order")) {
         const order = tables.orders.find((o) => o.token === args.p_token && o.status === "yeni");
+        if (order) moveStock(order.items as Row[], 1);
         if (order) Object.assign(order, { status: "iptal", customer_cancelled_at: new Date().toISOString(), updated_at: new Date().toISOString() });
         return json(200, !!order);
       }
@@ -256,6 +275,7 @@ createServer(async (req, res) => {
         else {
           if (taken(row)) return duplicate();
           const created: Row = { ...(table === "settings" ? {} : { id: nextId++, sort_order: 0, is_active: true }), created_at: now, updated_at: now, ...row };
+          if (table === "products") countStock(created);
           tables[table].push(created);
           out.push(created);
         }
@@ -266,7 +286,11 @@ createServer(async (req, res) => {
     if (req.method === "PATCH") {
       const patch = JSON.parse(raw) as Row;
       if (targets.some((r) => taken({ ...r, ...patch }))) return duplicate();
+      for (const r of targets) {
+        if (table === "orders" && patch.status && (r.status === "iptal") !== (patch.status === "iptal")) moveStock(r.items as Row[], patch.status === "iptal" ? 1 : -1);
+      }
       targets.forEach((r) => Object.assign(r, patch, { updated_at: new Date().toISOString() }));
+      if (table === "products") targets.forEach(countStock);
       return reply(targets, 200);
     }
     if (req.method === "DELETE") {

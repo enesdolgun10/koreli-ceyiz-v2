@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { ProductCardData } from "./catalog";
 
-export type SearchItem = ProductCardData & { category: string };
+export type SearchItem = ProductCardData & { category: string; stock: number | null; optionImages: Record<string, string> };
 export type IndexState = { status: "loading" | "ready" | "error"; items: SearchItem[] };
 
 let request: Promise<SearchItem[]> | null = null;
@@ -18,6 +18,11 @@ function load() {
       throw error;
     });
   return request;
+}
+
+/** Sipariş stoğu değiştirir: sonraki sayfa dizini yeniden istesin. */
+export function forgetSearchIndex() {
+  request = null;
 }
 
 /** Ürün dizinini yalnızca gerektiğinde, sayfa başına bir kez indirir. */

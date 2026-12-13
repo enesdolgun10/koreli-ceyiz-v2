@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
+import { fullName } from "@/lib/brand";
 import { useFavorites } from "@/lib/favorites";
 import { useSearchIndex } from "@/lib/search-index";
 import { site } from "@/lib/site";
@@ -26,7 +27,7 @@ export function FavoritesList() {
       </div>
     );
   }
-  const message = `Merhaba, şu ürünler hakkında bilgi almak istiyorum:\n${products.map((p) => `\n${p.name}\n${site.url}/urun/${p.slug}`).join("\n")}`;
+  const message = `Merhaba, şu ürünler hakkında bilgi almak istiyorum:\n${products.map((p) => `\n${fullName(p)}\n${site.url}/urun/${p.slug}`).join("\n")}`;
   return (
     <>
       <a href={whatsappLink(message)} target="_blank" rel="noopener noreferrer" className="dugme dugme-whatsapp mb-10">

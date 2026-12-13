@@ -35,13 +35,14 @@ export default async function AdminProductsPage() {
         categories={categories.data.map((c) => c.name)}
         products={products.data.map((p) => ({
           id: p.id,
+          brand: p.brand,
           name: p.name,
           category: names.get(p.category_id) ?? "",
           price: p.price,
           oldPrice: p.old_price,
           image: p.images[0] ?? null,
           isActive: p.is_active,
-          inStock: p.in_stock,
+          stock: p.stock,
         }))}
       />
     </>

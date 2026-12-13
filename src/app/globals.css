@@ -127,6 +127,59 @@
     color: #a32020;
   }
 
+  /* Marka: ürüne dikilmiş dokuma etiket. */
+  .marka {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--color-antrasit);
+    background-color: var(--color-krem);
+    background-repeat: no-repeat;
+  }
+  /* Kartta fotoğrafın üst kenarından sarkar, dikişi üsttedir. Sağında favori düğmesine yer kalır. */
+  .marka-kart {
+    position: absolute;
+    top: 0;
+    left: 0.5rem;
+    z-index: 1;
+    max-width: calc(100% - 4rem);
+    padding: 0.75rem 0.45rem 0.45rem;
+    white-space: normal; /* Uzun marka kesilmesin, alt satıra geçsin. */
+    font-size: 0.75rem;
+    background-image: repeating-linear-gradient(90deg, var(--color-kahve) 0 4px, transparent 4px 7px);
+    background-size: 100% 1px;
+    background-position: 0 5px;
+    box-shadow: 0 1px 3px rgb(42 42 42 / 0.22);
+  }
+  @media (min-width: 48rem) {
+    .marka-kart {
+      left: 0.875rem;
+      padding: 0.9rem 0.85rem 0.55rem;
+      font-size: 0.875rem;
+    }
+  }
+  /* Ürün sayfasında adın üstünde, iki ucundan dikili. */
+  .marka-buyuk {
+    padding: 0.5rem 1.15rem;
+    font-size: 1rem;
+    background-image: repeating-linear-gradient(var(--color-kahve) 0 4px, transparent 4px 7px), repeating-linear-gradient(var(--color-kahve) 0 4px, transparent 4px 7px);
+    background-size: 1px 100%;
+    background-position:
+      6px 0,
+      calc(100% - 6px) 0;
+    transition: background-color 0.25s;
+  }
+  .marka-buyuk:hover {
+    background-color: var(--color-kum);
+  }
+
   /* Metin bağlantısının altındaki dikiş. */
   .dikis {
     padding-bottom: 0.3em;

@@ -1,18 +1,37 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { brandsOf } from "@/lib/brand";
 import type { ProductCardData } from "@/lib/catalog";
 import { sortProducts, type SortOrder } from "@/lib/sort";
 import { ProductCard } from "./product-card";
 
 export function ProductGrid({ products, sortable = false }: { products: ProductCardData[]; sortable?: boolean }) {
   const [order, setOrder] = useState<SortOrder>("onerilen");
-  const sorted = useMemo(() => sortProducts(products, order), [products, order]);
+  const [brand, setBrand] = useState("");
+  const brands = useMemo(() => brandsOf(products), [products]);
+  // Ürün bu arada kalktıysa eski seçim listeyi boş bırakmasın.
+  const chosen = brands.some((b) => b.name === brand) ? brand : "";
+  const sorted = useMemo(() => sortProducts(chosen ? products.filter((p) => p.brand === chosen) : products, order), [products, chosen, order]);
+  const byBrand = brands.length > 1 || (brands.length === 1 && products.some((p) => !p.brand));
   return (
     <>
-      {sortable && products.length > 4 && (
-        <div className="mb-8 flex items-center justify-between gap-4 text-[0.9375rem]">
-          <p className="text-gri">{products.length} ürün</p>
+      {sortable && (products.length > 4 || byBrand) && (
+        <div className="mb-8 flex flex-wrap items-center gap-x-8 text-[0.9375rem]">
+          <p className="mr-auto text-gri" aria-live="polite">
+            {sorted.length} ürün
+          </p>
+          {byBrand && (
+            <label className="flex items-center gap-2">
+              <span className="text-gri">Marka:</span>
+              <select value={chosen} onChange={(event) => setBrand(event.target.value)} className="min-h-11 bg-transparent font-medium">
+                <option value="">Tümü</option>
+                {brands.map(({ slug, name }) => (
+                  <option key={slug}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <span className="text-gri">Sırala:</span>
             <select value={order} onChange={(event) => setOrder(event.target.value as SortOrder)} className="min-h-11 bg-transparent font-medium">

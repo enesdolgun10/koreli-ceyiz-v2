@@ -34,6 +34,7 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   const { TEST_ADMIN } = await import("../mock/credentials.mts");
   const token = await (await fetch("http://127.0.0.1:54399/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify(TEST_ADMIN) })).json();
   await fetch("http://127.0.0.1:54399/rest/v1/products?id=eq.11", { method: "PATCH", headers: { authorization: `Bearer ${token.access_token}` }, body: JSON.stringify({ options: ["Sarı", "Bej"] }) });
+  await fetch("http://127.0.0.1:54399/rest/v1/products?id=eq.12", { method: "PATCH", headers: { authorization: `Bearer ${token.access_token}` }, body: JSON.stringify({ stock: 3 }) });
   await page.getByRole("button", { name: "Siteyi yenile" }).click();
   await expect(page.getByText("Site güncel bilgilerle yenilendi.")).toBeVisible();
 
@@ -59,7 +60,15 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await page.goto("/urun/bambu-havlu");
   await page.getByRole("button", { name: "Sepete ekle" }).click();
   await page.goto("/sepet");
+  // Stoktaki üç adetten fazlası seçilemez.
   await page.getByRole("button", { name: "Artır" }).click();
+  await page.getByRole("button", { name: "Artır" }).click();
+  await expect(page.getByRole("button", { name: "Artır" })).toBeDisabled();
+  await page.goto("/urun/bambu-havlu");
+  await page.getByRole("button", { name: "Sepete ekle" }).click();
+  await expect(page.getByText("Stokta 3 adet var, hepsi sepetinizde.")).toBeVisible();
+  await page.goto("/sepet");
+  await page.getByRole("button", { name: "Azalt" }).click();
   const total = page.locator("dd").last();
   const shown = (await total.textContent())!;
   await page.getByRole("link", { name: "Siparişe geç" }).click();
@@ -88,6 +97,9 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await page.getByText("Ön bilgilendirme ve satış sözleşmeniz").click();
   await expect(page.getByText("Unvan: Deneme Tekstil").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Sepet", exact: true }).first()).toBeVisible();
+
+  // İki adet satıldı, stokta bir kaldı.
+  expect(await (await page.request.get("/urun/bambu-havlu")).text()).toMatch(/Son (<!-- -->)?1(<!-- -->)? adet/);
 
   // Mağazaya bildirim, müşteriye sipariş özeti gider.
   await expect.poll(() => mailsTo("koreliceyiz@gmail.com"), { timeout: 20_000 }).toHaveLength(1);
@@ -150,6 +162,9 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
   await expect(page.getByRole("combobox", { name: "Durum" })).toHaveValue("iptal");
   await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).toHaveCount(0);
+
+  // İptal edilen adetler stoğa döndü.
+  expect(await (await page.request.get("/urun/bambu-havlu")).text()).toMatch(/Son (<!-- -->)?3(<!-- -->)? adet/);
 
   // Girişsiz ziyaretçi uydurma adresle sipariş göremez.
   await page.goto("/siparis/00000000-0000-4000-8000-000000000000");
