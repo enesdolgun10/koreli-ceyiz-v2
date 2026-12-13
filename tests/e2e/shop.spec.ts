@@ -120,6 +120,9 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await page.goto("/admin");
   await page.getByRole("link", { name: /1 sipariş ödeme bekliyor/ }).click();
   await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
+  // WhatsApp mesajındaki link sitenin açık olduğu adrese gider.
+  const chat = await page.getByRole("link", { name: "Müşteriye WhatsApp'tan yazın" }).getAttribute("href");
+  expect(new URL(chat!).searchParams.get("text")).toContain(url);
   await page.getByRole("combobox", { name: "Durum" }).selectOption({ label: "Kargoda" });
   await page.getByRole("textbox", { name: "Kargo takibi" }).fill("Kargonuz yola çıktı: https://kargo.example/takip?no=123456");
   await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).toBeChecked();

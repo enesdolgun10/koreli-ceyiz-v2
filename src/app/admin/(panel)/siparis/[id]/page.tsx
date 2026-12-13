@@ -9,8 +9,8 @@ import { requireAdminDb } from "@/lib/admin/auth";
 import { orderDate } from "@/lib/admin/dates";
 import { imageUrl } from "@/lib/images";
 import { mailReady } from "@/lib/mail";
+import { siteOrigin } from "@/lib/notify";
 import { formatPrice } from "@/lib/price";
-import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Sipariş" };
 
@@ -22,7 +22,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/sipar
   if (error) throw new Error(`Sipariş okunamadı: ${error.message}`);
   if (!order) notFound();
   const ready = mailReady();
-  const message = `Merhaba ${order.customer_name}, Koreli Çeyiz'den ${order.id} numaralı siparişiniz için yazıyoruz.\n${site.url}/siparis/${order.token}`;
+  const message = `Merhaba ${order.customer_name}, Koreli Çeyiz'den ${order.id} numaralı siparişiniz için yazıyoruz.\n${await siteOrigin()}/siparis/${order.token}`;
 
   return (
     <div className="max-w-5xl">
