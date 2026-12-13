@@ -40,6 +40,14 @@ test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifre
   await page.getByRole("button", { name: "Menüyü aç" }).click();
   await page.getByRole("dialog", { name: "Menü" }).getByRole("link", { name: "Hesabım" }).click();
   await expect(page.getByRole("heading", { name: "Giriş yapın" })).toBeVisible();
+  // Yatay tablette menü logoya da simgelere de değmez.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  const nav = await page.getByRole("navigation", { name: "Ana menü" }).boundingBox();
+  const brand = await page.locator("header").getByText("Koreli Çeyiz").boundingBox();
+  const icon = await page.getByRole("button", { name: "Ürün ara" }).boundingBox();
+  expect(nav!.x - brand!.x - brand!.width).toBeGreaterThanOrEqual(12);
+  expect(icon!.x - nav!.x - nav!.width).toBeGreaterThanOrEqual(4);
   await page.setViewportSize({ width: 1280, height: 720 });
 
   // Üye olmadan sipariş.

@@ -31,7 +31,7 @@ export function Header({ shopOpen }: { shopOpen: boolean }) {
         <div className="sayfa flex h-full items-center justify-between gap-4">
           <Brand />
           <nav aria-label="Ana menü" className="hidden lg:block">
-            <ul className="flex items-center gap-8 text-[0.9375rem]">
+            <ul className="flex items-center gap-5 text-sm whitespace-nowrap xl:gap-8 xl:text-[0.9375rem]">
               {navLinks.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="py-3 decoration-kahve decoration-dashed underline-offset-8 hover:underline">
