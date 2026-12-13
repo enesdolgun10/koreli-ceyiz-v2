@@ -48,6 +48,8 @@ type OrderRow = Timestamps & {
   tracking: string | null;
   admin_note: string | null;
   user_id: string | null;
+  customer_cancelled_at: string | null;
+  shipped_mail_at: string | null;
 };
 
 type CustomerRow = Timestamps & {
@@ -94,6 +96,7 @@ export type Database = {
     Functions: {
       place_order: { Args: { p: Record<string, unknown> }; Returns: string };
       get_order: { Args: { p_token: string }; Returns: CustomerOrder | null };
+      cancel_order: { Args: { p_token: string }; Returns: boolean };
       my_orders: { Args: Record<never, never>; Returns: Pick<OrderRow, "id" | "token" | "status" | "total" | "items" | "created_at">[] };
       delete_my_account: { Args: Record<never, never>; Returns: boolean };
     };

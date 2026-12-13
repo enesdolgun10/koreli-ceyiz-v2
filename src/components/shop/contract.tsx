@@ -155,7 +155,7 @@ export function Contract({ seller, order }: Props) {
       )}
       <h3>4. Ödeme</h3>
       <p>
-        Alıcı toplam tutarı havale ya da EFT ile satıcının hesabına öder{order && seller.iban ? ` (IBAN: ${formatIban(seller.iban)})` : ""}. Ödeme, sipariş gününden sonraki 3 iş günü içinde satıcıya ulaşmazsa satıcı siparişi iptal edebilir.
+        Alıcı toplam tutarı havale ya da EFT ile satıcının hesabına öder{order && seller.iban ? ` (IBAN: ${formatIban(seller.iban)})` : ""}. Ödeme, sipariş gününden sonraki 3 iş günü içinde satıcıya ulaşmazsa satıcı siparişi iptal edebilir. Alıcı da ödemesi satıcıya ulaşana kadar siparişini sipariş sayfasından ücretsiz iptal edebilir.
       </p>
       <h3>5. Teslimat</h3>
       <ul>

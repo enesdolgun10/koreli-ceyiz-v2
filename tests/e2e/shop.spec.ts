@@ -83,17 +83,47 @@ test("kapalıyken sepet yok, açılınca sipariş verilir ve panelden yürütül
   await expect(page.getByText("Unvan: Deneme Tekstil").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Sepet", exact: true }).first()).toBeVisible();
 
+  // Kâğıda yalnızca sipariş dökümü çıkar, sözleşme kendi düğmesiyle yazdırılır.
+  const sheet = page.locator(".siparis-kagidi");
+  const contract = page.locator(".sozlesme-kagidi");
+  await expect(sheet).toBeHidden();
+  await page.evaluate(() => {
+    window.print = () => document.documentElement.setAttribute("data-baslik", document.title);
+  });
+  await page.emulateMedia({ media: "print" });
+  await expect(sheet).toContainText("Ayşe Deneme");
+  await expect(sheet).toContainText(shown);
+  for (const part of [page.locator("header"), page.locator("footer"), contract, page.getByRole("heading", { name: "Siparişinizi aldık" })]) await expect(part).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.getByRole("button", { name: "Sözleşmeyi yazdır" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-baslik", /^Koreli Çeyiz sipariş \d+ sözleşmesi$/);
+  await page.emulateMedia({ media: "print" });
+  await expect(contract).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveTitle(/^Siparişiniz/);
+  await page.emulateMedia({ media: "screen" });
+
   // Panel: sipariş görünür, kargoya verilir, müşteri takip bilgisini görür ama iç notu görmez.
   await page.goto("/admin");
   await page.getByRole("link", { name: /1 sipariş ödeme bekliyor/ }).click();
   await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
   await page.getByRole("combobox", { name: "Durum" }).selectOption({ label: "Kargoda" });
-  await page.getByRole("textbox", { name: "Kargo takibi" }).fill("Aras Kargo 123456");
+  await page.getByRole("textbox", { name: "Kargo takibi" }).fill("Kargonuz yola çıktı: https://kargo.example/takip?no=123456");
+  await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).toBeChecked();
   await page.getByRole("textbox", { name: "Kendinize not" }).fill("gizli not");
   await page.getByRole("button", { name: "Siparişi kaydet" }).click();
-  await expect(page.getByText(/Sipariş \d+ kaydedildi\./)).toBeVisible();
+  await expect(page.getByText(/Sipariş \d+ kaydedildi\. Müşteriye e-posta gönderildi\./)).toBeVisible();
+  const mails = (await (await fetch("http://127.0.0.1:54399/mails")).json()) as string[];
+  expect(mails).toHaveLength(1);
+  expect(mails[0]).toContain("To: ayse@ornek.test");
+  // Aynı sipariş yeniden açılınca e-posta kendiliğinden bir daha gitmez.
+  await page.getByRole("link", { name: /Ayşe Deneme, İzmir/ }).click();
+  await expect(page.getByRole("checkbox", { name: /Müşteriye e-posta gönder/ })).not.toBeChecked();
   await page.goto(url);
-  await expect(page.getByText("Aras Kargo 123456")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kargom nerede?" })).toHaveAttribute("href", "https://kargo.example/takip?no=123456");
+  await expect(page.getByRole("button", { name: "Siparişi iptal et" })).toHaveCount(0);
   await expect(page.getByText("gizli not")).toHaveCount(0);
 
   // Girişsiz ziyaretçi uydurma adresle sipariş göremez.

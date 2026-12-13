@@ -6,10 +6,12 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
+import { createServer as createTcpServer } from "node:net";
 import path from "node:path";
 import { TEST_ADMIN, TEST_CODE } from "./credentials.mts";
 
 const PORT = Number(process.env.MOCK_PORT ?? 54399);
+const SMTP_PORT = 54398;
 const SECRET = "sadece-yerel-test";
 const IMAGES = path.resolve(".data/images");
 const FIXTURE = path.resolve("tests/mock/fixture.json");
@@ -79,7 +81,7 @@ function placeOrder(p: Record<string, string> & { items: { id: number; option: s
   const token = randomUUID();
   tables.orders.push({
     id: 1001 + tables.orders.length, token, status: "yeni", payment_method: "havale", customer_name: p.name, phone: p.phone, email: p.email, city: p.city, district: p.district,
-    address: p.address, note: p.note || null, items, subtotal, shipping, total: subtotal + shipping, seller: settings, tracking: null, admin_note: null, user_id: userId, created_at: stamp, updated_at: stamp,
+    address: p.address, note: p.note || null, items, subtotal, shipping, total: subtotal + shipping, seller: settings, tracking: null, admin_note: null, user_id: userId, customer_cancelled_at: null, shipped_mail_at: null, created_at: stamp, updated_at: stamp,
   });
   return token;
 }
@@ -125,7 +127,9 @@ createServer(async (req, res) => {
   try {
     if (req.method === "OPTIONS") return json(204, null);
     if (url.pathname === "/health") return json(200, { ok: true });
+    if (url.pathname === "/mails") return json(200, mails);
     if (url.pathname === "/reset") {
+      mails = [];
       tables = load();
       uploads.clear();
       users = [admin];
@@ -197,6 +201,11 @@ createServer(async (req, res) => {
       if (url.pathname.endsWith("/get_order")) {
         const order = tables.orders.find((o) => o.token === args.p_token);
         return json(200, order ? { ...order, admin_note: undefined, updated_at: undefined } : null);
+      }
+      if (url.pathname.endsWith("/cancel_order")) {
+        const order = tables.orders.find((o) => o.token === args.p_token && o.status === "yeni");
+        if (order) Object.assign(order, { status: "iptal", customer_cancelled_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+        return json(200, !!order);
       }
       const member = currentUser(req);
       if (url.pathname.endsWith("/my_orders")) {
@@ -273,3 +282,33 @@ createServer(async (req, res) => {
     json(500, { message: String(error) });
   }
 }).listen(PORT, "127.0.0.1", () => console.log(`Sahte Supabase hazır: http://127.0.0.1:${PORT}`));
+
+/** Gönderilen e-postaları saklayan en küçük SMTP sunucusu. Testler /mails adresinden okur. */
+let mails: string[] = [];
+createTcpServer((socket) => {
+  let buffer = "";
+  let inData = false;
+  socket.write("220 sahte\r\n");
+  socket.on("error", () => {});
+  socket.on("data", (chunk) => {
+    buffer += chunk;
+    for (;;) {
+      const end = inData ? "\r\n.\r\n" : "\r\n";
+      const at = buffer.indexOf(end);
+      if (at < 0) return;
+      const part = buffer.slice(0, at);
+      buffer = buffer.slice(at + end.length);
+      if (inData) {
+        mails.push(part);
+        inData = false;
+        socket.write("250 ok\r\n");
+      } else if (/^EHLO/i.test(part)) socket.write("250-sahte\r\n250 AUTH PLAIN\r\n");
+      else if (/^AUTH/i.test(part)) socket.write("235 ok\r\n");
+      else if (/^DATA/i.test(part)) {
+        inData = true;
+        socket.write("354 yaz\r\n");
+      } else if (/^QUIT/i.test(part)) socket.end("221 hoşça kal\r\n");
+      else socket.write("250 ok\r\n");
+    }
+  });
+}).listen(SMTP_PORT, "127.0.0.1");

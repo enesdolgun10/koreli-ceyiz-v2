@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import heroPhoto from "@/assets/hero-ceyiz.webp";
 import storePhoto from "@/assets/magaza-cephe.webp";
-import { CollectionRail } from "@/components/collection-rail";
+import { CollectionShelf } from "@/components/collection-shelf";
 import { Embroidery } from "@/components/embroidery";
 import { JsonLd } from "@/components/json-ld";
 import { ProductGrid } from "@/components/product-grid";
@@ -15,12 +15,12 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const RAIL_SIZE = 8;
+const SHELF_SIZE = 8;
 const HEADLINE = ["Bir ömür", "serilecek", "çeyizler"];
 
 export default async function HomePage() {
   const [collections, discounted, hours] = await Promise.all([getCollections(), getDiscounted(), getStoreHours()]);
-  const featured = [...collections].sort((a, b) => b.count - a.count).slice(0, RAIL_SIZE);
+  const featured = [...collections].sort((a, b) => b.count - a.count).slice(0, SHELF_SIZE);
 
   return (
     <>
@@ -60,7 +60,7 @@ export default async function HomePage() {
         }
       />
 
-      {featured.length > 0 && <CollectionRail collections={featured} total={collections.length} />}
+      {featured.length > 0 && <CollectionShelf collections={featured} total={collections.length} />}
 
       <section className="bg-antrasit text-keten">
         <div className="sayfa grid items-center gap-10 py-20 md:grid-cols-[1.35fr_1fr] lg:py-32">

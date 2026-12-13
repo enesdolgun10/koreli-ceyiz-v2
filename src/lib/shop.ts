@@ -71,6 +71,14 @@ export const ORDER_STATUS = {
 export type OrderStatus = keyof typeof ORDER_STATUS;
 export const orderStatuses = Object.keys(ORDER_STATUS) as OrderStatus[];
 
+/** Kargo firmasının mesajı olduğu gibi yapıştırılabilir; içindeki ilk web adresi alınır. Numara yazıldıysa null döner. */
+export function trackingLink(text: string | null): string | null {
+  const found = /(?:https?:\/\/|www\.)[^\s<>"']+/i.exec(text ?? "")?.[0].replace(/[.,;:!?)\]]+$/, "");
+  if (!found) return null;
+  const url = /^www\./i.test(found) ? `https://${found}` : found;
+  return URL.canParse(url) ? url : null;
+}
+
 export type OrderItem = { id: number; name: string; slug: string; image: string | null; option: string; price: number; qty: number };
 
 export const CITIES =

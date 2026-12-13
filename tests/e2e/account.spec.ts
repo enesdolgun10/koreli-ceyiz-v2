@@ -26,7 +26,7 @@ async function addTowel(page: import("@playwright/test").Page) {
   await page.getByRole("link", { name: "Siparişe geç" }).click();
 }
 
-test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifresini yeniler, hesabını siler", async ({ page }) => {
+test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifresini yeniler, hesabını siler", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await setShop(page, true);
 
@@ -103,6 +103,29 @@ test("müşteri hesap açar, adresi hatırlanır, siparişlerini görür, şifre
   await page.getByRole("link", { name: "Hesabım" }).first().click();
   await expect(page.getByRole("link", { name: /Sipariş \d+.*Bambu havlu/ })).toHaveCount(2);
   await expect(page.getByRole("textbox", { name: "Ad soyad" })).toHaveValue("Ayşe Deneme");
+
+  // Ödemesi beklenen sipariş iptal edilir. Panelde eski hâli açık kalan mağaza iptalin üstüne yazamaz.
+  await page.getByRole("link", { name: /Sipariş 1002/ }).click();
+  const panel = await browser.newPage();
+  const { login } = await import("./helpers");
+  await login(panel);
+  await panel.goto("/admin/siparis/1002");
+  await page.getByRole("button", { name: "Siparişi iptal et" }).click();
+  const confirm = page.getByRole("dialog", { name: "Siparişi iptal et" });
+  await confirm.getByRole("button", { name: "Vazgeç" }).click();
+  await page.getByRole("button", { name: "Siparişi iptal et" }).click();
+  await confirm.getByRole("button", { name: "İptal et" }).click();
+  await expect(page.getByText("Bu sipariş iptal edildi.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Siparişi iptal et" })).toHaveCount(0);
+  await expect(page.getByText("Havale bilgileri").filter({ visible: true })).toHaveCount(0);
+  await panel.getByRole("combobox", { name: "Durum" }).selectOption({ label: "Ödeme alındı" });
+  await panel.getByRole("button", { name: "Siparişi kaydet" }).click();
+  await expect(panel.getByText(/durumu siz bakarken değişti/)).toBeVisible();
+  await panel.reload();
+  await expect(panel.getByText(/Müşteri .* tarihinde iptal etti/)).toBeVisible();
+  await panel.close();
+  await page.getByRole("link", { name: "Hesabım" }).first().click();
+  await expect(page.getByRole("link", { name: /Sipariş 1002.*İptal edildi/ })).toBeVisible();
 
   // Adres hesaptan düzeltilir, sipariş formuna hazır gelir. Sayfalar arası geçiş bağlantıyla, yenilemeden.
   await page.getByRole("textbox", { name: "İlçe" }).fill("K");

@@ -23,10 +23,13 @@ export default async function DeliveryPage() {
             <li>Türkiye&apos;nin her yerine kargoyla gönderiyoruz{shop.carrier ? `. Anlaşmalı kargomuz ${shop.carrier}` : ""}.</li>
             <li>{shippingText(shop)}</li>
             <li>Ürünler, ödemeniz ulaştıktan sonra en geç {shop.deliveryDays} gün içinde elinizde olur.</li>
-            <li>Kargoya verince takip bilgisini sipariş sayfanıza ekleriz.</li>
+            <li>Kargoya verince takip linkini sipariş sayfanıza ekleriz.</li>
             <li>İsterseniz siparişinizi Balıkesir&apos;deki mağazamızdan da alabilirsiniz. Sipariş notuna yazmanız yeterli.</li>
           </ul>
           <p>Paketi teslim alırken kontrol edin. Hasarlıysa kargo görevlisine tutanak tutturun ve bize hemen yazın. Tutanak olmaması yasal haklarınızı ortadan kaldırmaz.</p>
+
+          <h2>Sipariş iptali</h2>
+          <p>Ödemeniz bize ulaşana kadar siparişinizi kendi sipariş sayfanızdan iptal edebilirsiniz. Ödeme yaptıysanız bize yazın, kargoya vermeden iptal edip paranızı iade edelim. Kargoya verdikten sonra aşağıdaki iade hakkını kullanabilirsiniz.</p>
 
           <h2>İade ve cayma hakkı</h2>
           <Withdrawal seller={shop} />

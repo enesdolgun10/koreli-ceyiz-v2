@@ -9,13 +9,17 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     <>
       <a
         href="#icerik"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-antrasit focus:px-5 focus:py-3 focus:text-keten"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-antrasit focus:px-5 focus:py-3 focus:text-keten print:hidden"
       >
         İçeriğe geç
       </a>
-      <Header shopOpen={open} />
+      <div className="contents print:hidden">
+        <Header shopOpen={open} />
+      </div>
       <main id="icerik">{children}</main>
-      <Footer />
+      <div className="print:hidden">
+        <Footer />
+      </div>
     </>
   );
 }

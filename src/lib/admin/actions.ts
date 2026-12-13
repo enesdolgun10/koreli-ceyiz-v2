@@ -1,9 +1,13 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { BUCKET } from "@/lib/images";
+import { sendMail } from "@/lib/mail";
+import { shippedMail } from "@/lib/order-mail";
+import { site } from "@/lib/site";
 import { uniqueSlug } from "@/lib/slug";
 import { sessionClient } from "@/lib/supabase/server";
 import { getAdminDb } from "./auth";
@@ -221,16 +225,31 @@ export async function saveShop(input: ShopInput): Promise<ActionResult> {
   return { ok: true, message: value.open ? "Kaydedildi. Site online sipariş alıyor." : "Kaydedildi. Online sipariş kapalı." };
 }
 
-export async function saveOrder(id: number, input: OrderInput): Promise<ActionResult> {
+/** seen: panelde açıkken görünen durum. Müşteri bu arada iptal ettiyse üstüne yazılmaz. */
+export async function saveOrder(id: number, input: OrderInput, seen: OrderInput["status"]): Promise<ActionResult> {
   const db = await getAdminDb();
   if (!db) return SIGNED_OUT;
   if (!isId(id)) return { ok: false, error: "Geçersiz sipariş." };
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { status, tracking, note } = parsed.data;
-  const { error } = await db.from("orders").update({ status, tracking: tracking || null, admin_note: note || null }).eq("id", id).select("id").single();
+  const { status, tracking, note, notify } = parsed.data;
+  const { data: order, error } = await db
+    .from("orders")
+    .update({ status, tracking: tracking || null, admin_note: note || null })
+    .eq("id", id)
+    .eq("status", seen)
+    .select("id, token, email, customer_name, tracking, items")
+    .maybeSingle();
   if (error) return failed("Sipariş kaydedilemedi", error);
-  return { ok: true, message: `Sipariş ${id} kaydedildi.` };
+  if (!order) return { ok: false, error: "Siparişin durumu siz bakarken değişti, müşteri iptal etmiş olabilir. Sayfayı yenileyip yeniden bakın." };
+
+  const message = `Sipariş ${id} kaydedildi.`;
+  if (status !== "kargoda" || !notify) return { ok: true, message };
+  const problem = await sendMail(order.email, shippedMail(order, (await headers()).get("origin") ?? site.url));
+  if (problem) return { ok: true, message, warning: `Müşteriye e-posta gönderilemedi: ${problem}. WhatsApp'tan haber verebilirsiniz.` };
+  const marked = await db.from("orders").update({ shipped_mail_at: new Date().toISOString() }).eq("id", id);
+  if (marked.error) console.error("E-posta tarihi yazılamadı", marked.error.message);
+  return { ok: true, message: `${message} Müşteriye e-posta gönderildi.` };
 }
 
 /** Veri panel dışından değiştiyse (taşıma betiği, Supabase paneli) sitedeki kopyayı tazeler. */

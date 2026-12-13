@@ -36,7 +36,7 @@ export default async function PrivacyPage() {
             <li>Kargo firmasıyla: ad, adres ve telefon.</li>
             <li>Mali müşavirimiz ve vergi idaresiyle: fatura bilgileri.</li>
             <li>Bankayla: ödeme ve iade için gerekli bilgiler.</li>
-            <li>Sitenin altyapısını sağlayan firmalarla: site Vercel&apos;de, sipariş ve hesap kayıtları Supabase&apos;in Almanya&apos;daki sunucularında tutulur, hesap kodları Google&apos;ın e-posta hizmetiyle gönderilir. Bu nedenle bilgileriniz yurt dışında saklanır.</li>
+            <li>Sitenin altyapısını sağlayan firmalarla: site Vercel&apos;de, sipariş ve hesap kayıtları Supabase&apos;in Almanya&apos;daki sunucularında tutulur, hesap kodları ve kargo bildirimleri Google&apos;ın e-posta hizmetiyle gönderilir. Bu nedenle bilgileriniz yurt dışında saklanır.</li>
             <li>Yasal olarak istendiğinde yetkili kurumlarla.</li>
           </ul>
           <p>Kart bilgisi almıyor ve saklamıyoruz.</p>

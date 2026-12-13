@@ -8,6 +8,7 @@ import { Totals } from "@/components/shop/totals";
 import { requireAdminDb } from "@/lib/admin/auth";
 import { orderDate } from "@/lib/admin/dates";
 import { imageUrl } from "@/lib/images";
+import { mailReady } from "@/lib/mail";
 import { formatPrice } from "@/lib/price";
 import { site } from "@/lib/site";
 
@@ -20,6 +21,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/sipar
   const { data: order, error } = await db.from("orders").select("*").eq("id", Number(id)).maybeSingle();
   if (error) throw new Error(`Sipariş okunamadı: ${error.message}`);
   if (!order) notFound();
+  const ready = mailReady();
   const message = `Merhaba ${order.customer_name}, Koreli Çeyiz'den ${order.id} numaralı siparişiniz için yazıyoruz.\n${site.url}/siparis/${order.token}`;
 
   return (
@@ -32,6 +34,9 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/sipar
         <StatusBadge status={order.status} />
       </div>
       <p className="mt-2 text-gri">{orderDate(order.created_at)}, {order.payment_method === "havale" ? "havale ile ödenecek" : "kartla ödeme"}</p>
+      {order.status === "iptal" && order.customer_cancelled_at && (
+        <p className="mt-3 font-medium">Müşteri {orderDate(order.customer_cancelled_at)} tarihinde iptal etti. Havale geldiyse iade edin.</p>
+      )}
       <div className="mt-9 grid gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
         <div className="grid content-start gap-10">
           <section>
@@ -73,7 +78,14 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/sipar
             </a>
           </section>
         </div>
-        <OrderForm key={order.updated_at} id={order.id} initial={{ status: order.status, tracking: order.tracking ?? "", note: order.admin_note ?? "" }} />
+        <OrderForm
+          key={order.updated_at}
+          id={order.id}
+          initial={{ status: order.status, tracking: order.tracking ?? "", note: order.admin_note ?? "", notify: ready && !order.shipped_mail_at }}
+          email={order.email}
+          mailReady={ready}
+          mailedAt={order.shipped_mail_at && orderDate(order.shipped_mail_at)}
+        />
       </div>
     </div>
   );

@@ -226,23 +226,35 @@
     animation-delay: calc(var(--i, 0) * 110ms + 120ms);
   }
 
-  /* ---- Koleksiyon rayı ---- */
-  .ray-pencere {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: clamp(1.25rem, 4vw, 3.5rem);
-    scrollbar-width: none;
-  }
-  .ray {
-    display: flex;
-    gap: clamp(1rem, 2vw, 2rem);
-    width: max-content;
-    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
-  }
-  .ray > * {
-    scroll-snap-align: start;
-    width: min(74vw, 21rem);
-    flex: none;
+  /* ---- Koleksiyon rafı: masaüstünde yan yana katlı durur, üzerine gelinen açılır ---- */
+  @media (min-width: 64rem) {
+    .raf {
+      display: flex;
+      gap: 0.625rem;
+      height: clamp(26rem, 72svh, 42rem);
+    }
+    .raf > li {
+      flex: 1 1 0;
+      min-width: 0;
+      transition: flex-grow 0.9s var(--ease-kumas);
+    }
+    .raf > li[data-acik] {
+      flex-grow: 5;
+    }
+    .raf .serilme {
+      animation: none;
+      clip-path: none;
+    }
+    .raf-ad {
+      transition: opacity 0.35s;
+    }
+    .raf > li:not([data-acik]) .raf-ad-acik,
+    .raf > li[data-acik] .raf-ad-katli {
+      opacity: 0;
+    }
+    .raf > li[data-acik] .raf-ad-acik {
+      transition-delay: 0.35s;
+    }
   }
 
   /* ---- Ürün kartı ---- */
@@ -359,33 +371,6 @@
       animation-timeline: view();
       animation-range: entry;
     }
-
-    @media (min-width: 64rem) {
-      .ray-bolum {
-        height: calc(100svh + var(--kart) * 21vw);
-        view-timeline: --ray;
-      }
-      .ray-sahne {
-        position: sticky;
-        top: 0;
-        height: 100svh;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        overflow: clip;
-      }
-      .ray-pencere {
-        overflow: visible;
-      }
-      .ray {
-        animation: ray-kay linear both;
-        animation-timeline: --ray;
-        animation-range: contain;
-      }
-      .ray > * {
-        width: min(27vw, 46svh);
-      }
-    }
   }
 }
 
@@ -492,11 +477,6 @@
     stroke-dashoffset: 0;
   }
 }
-@keyframes ray-kay {
-  to {
-    transform: translateX(calc(-100% + 100vw));
-  }
-}
 @keyframes dev-imza {
   from {
     transform: translateY(55%);
@@ -505,6 +485,44 @@
 @keyframes kalp {
   40% {
     transform: scale(1.35);
+  }
+}
+
+/* ---- Kâğıt: sipariş sayfasından yalnızca sipariş dökümü çıkar ---- */
+.siparis-kagidi {
+  display: none;
+}
+@media print {
+  /* Kenar boşluğu sayfada değil içerikte: tarayıcı sipariş adresini kâğıdın köşesine yazamasın. */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body {
+    background: none;
+  }
+  .siparis-kagidi,
+  .sozlesme-kagidi {
+    padding: 16mm;
+    margin: 0;
+    max-width: none;
+    box-decoration-break: clone;
+  }
+  .sozlesme-kagidi :is(h2, h3) {
+    break-after: avoid;
+  }
+  .sozlesme-kagidi :is(p, li) {
+    break-inside: avoid;
+  }
+  .siparis-kagidi {
+    display: block;
+  }
+  .sozlesme-kagidi,
+  [data-yazdir="sozlesme"] .siparis-kagidi {
+    display: none;
+  }
+  [data-yazdir="sozlesme"] .sozlesme-kagidi {
+    display: block;
   }
 }
 

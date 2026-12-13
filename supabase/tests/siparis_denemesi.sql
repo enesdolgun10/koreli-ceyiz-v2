@@ -1,7 +1,8 @@
 -- Sipariş kuralları denemesi. Supabase SQL Editor'a yapıştırıp çalıştırın.
 -- Sondaki hata bilerek verilir: hiçbir kayıt kalmaz, sonuç hata mesajında yazar.
 -- Beklenen: kapali=KC_KAPALI; siparis=3150.00/100.00; bedava=0.00; ic not gizli; fiyat=KC_FIYAT; secenek=KC_SECENEK:900000001;
---           onaysiz=KC_FORM; stok=KC_URUN:900000002; anon okuyamaz; uye okur=0; admin okur=2; admin durum degistirir=1; admin tutar degistiremez
+--           onaysiz=KC_FORM; stok=KC_URUN:900000002; anon okuyamaz; uye okur=0; admin okur=2; admin durum degistirir=1; admin tutar degistiremez;
+--           odenmis iptal=false; iptal=true/iptal; ikinci iptal=false
 do $$
 declare
   r text := ''; n int; t uuid; t2 uuid; o jsonb;
@@ -74,6 +75,12 @@ begin
     r := r || '; admin TUTAR DEGISTIRDI';
   exception when insufficient_privilege then r := r || '; admin tutar degistiremez';
   end;
+  reset role;
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  set local role anon;
+  r := r || '; odenmis iptal=' || public.cancel_order(t) || '; iptal=' || public.cancel_order(t2);
+  r := r || '/' || (public.get_order(t2) ->> 'status') || '; ikinci iptal=' || public.cancel_order(t2);
   reset role;
 
   raise exception 'SONUC (hepsi geri alindi): %', r;

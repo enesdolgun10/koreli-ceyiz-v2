@@ -135,7 +135,8 @@ export const shopSchema = z
 
 export const orderSchema = z.object({
   status: z.enum(orderStatuses, "Durum seçin"),
-  tracking: z.string().trim().max(200, "En fazla 200 karakter olabilir"),
+  tracking: z.string().trim().max(500, "En fazla 500 karakter olabilir"),
+  notify: z.boolean(),
   note: z.string().trim().max(2000, "En fazla 2000 karakter olabilir"),
 });
 
