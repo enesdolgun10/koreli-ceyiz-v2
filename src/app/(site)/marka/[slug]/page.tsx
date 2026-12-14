@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { PageContent } from "@/components/page-content";
 import { PageHeading } from "@/components/page-heading";
 import { ProductGrid } from "@/components/product-grid";
 import { GridSkeleton } from "@/components/skeletons";
@@ -33,9 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function BrandPage({ params }: Props) {
   return (
-    <Suspense fallback={<GridSkeleton />}>
+    <PageContent skeleton={<GridSkeleton />}>
       <BrandContent params={params} />
-    </Suspense>
+    </PageContent>
   );
 }
 

@@ -31,6 +31,30 @@ for (const path of ["/olmayan-sayfa", "/urun/olmayan-urun", "/kategori/olmayan",
   });
 }
 
+// Google sayfayı böyle okur: içerik taslağın arkasında değil, doğrudan ana bölümde olmalı.
+for (const [path, heading] of [["/urun/shine-ceyiz-seti", "Shine çeyiz seti"], ["/kategori/havlular", "Havlular"]]) {
+  test(`içerik HTML'de doğrudan gelir: ${path}`, async ({ request }) => {
+    const html = await (await request.get(path)).text();
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    expect(main).toContain("<h1");
+    expect(main).toContain(heading);
+    expect(main).not.toContain("aria-busy");
+  });
+}
+
+test("site içinde gezerken koleksiyondan ürüne ve geri dönülür", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+  await page.goto("/kategori/havlular");
+  await page.getByRole("main").getByRole("link", { name: /Bambu havlu/i }).first().click();
+  await expect(page).toHaveURL("/urun/bambu-havlu");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Bambu havlu/i);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Havlular");
+  expect(errors).toEqual([]);
+});
+
 test("eski adresler 301 ile taşınır", async ({ request }) => {
   const at = async (path: string) => {
     const response = await request.get(path, { maxRedirects: 0 });

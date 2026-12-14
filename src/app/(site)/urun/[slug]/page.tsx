@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { FavoriteButton } from "@/components/favorite-button";
 import { Gallery } from "@/components/gallery";
 import { JsonLd } from "@/components/json-ld";
+import { PageContent } from "@/components/page-content";
 import { ProductGrid } from "@/components/product-grid";
 import { BuyBox } from "@/components/shop/buy-box";
 import { shippingText } from "@/components/shop/contract";
@@ -16,6 +16,7 @@ import { getAllSlugs, getProductPage, getShop } from "@/lib/catalog";
 import { imageUrl } from "@/lib/images";
 import { productJsonLd } from "@/lib/json-ld";
 import { discountPercent, formatPrice } from "@/lib/price";
+import { productSearchText } from "@/lib/search-text";
 import { slugify } from "@/lib/slug";
 
 // Derlemede bilinmeyen adres de tamamlanıp öyle gönderilir: gerçek 404 kodu, yarım sayfa yok.
@@ -33,10 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Ürün bulunamadı" };
   const { product, category } = data;
   const name = fullName(product);
-  const text = (product.description ?? `${category.name} koleksiyonundan ${name}.`).replace(/\s+/g, " ");
   return {
     title: name,
-    description: `${formatPrice(product.price)}. ${text.length > 120 ? `${text.slice(0, 117).trimEnd()}…` : text}`,
+    description: productSearchText(product.price, product.description, `${category.name} koleksiyonundan ${name}.`),
     alternates: { canonical: `/urun/${product.slug}` },
     openGraph: {
       type: "website",
@@ -50,9 +50,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function ProductPage({ params }: Props) {
   return (
-    <Suspense fallback={<ProductSkeleton />}>
+    <PageContent skeleton={<ProductSkeleton />}>
       <ProductContent params={params} />
-    </Suspense>
+    </PageContent>
   );
 }
 
