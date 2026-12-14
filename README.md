@@ -2,7 +2,7 @@
 
 Balıkesir'deki Koreli Çeyiz mağazasının vitrini, online siparişi ve yönetim paneli.
 
-Deneme adresi: [koreli-ceyiz-v2.vercel.app](https://koreli-ceyiz-v2.vercel.app). Hazır olunca `koreliceyiz.com` adresine taşınacak.
+Site yayında: [www.koreliceyiz.com](https://www.koreliceyiz.com). Online sipariş yeni ürünler yüklenince açılacak, şimdilik siparişler WhatsApp'tan alınıyor.
 
 ![Ana sayfa: kanaviçe bordürlü havlu ve "Bir ömür serilecek çeyizler" başlığı](docs/ekran/ana-sayfa.webp)
 

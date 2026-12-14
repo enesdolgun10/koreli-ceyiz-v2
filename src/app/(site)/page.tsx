@@ -101,7 +101,7 @@ export default async function HomePage() {
 
       <section className="relative grid lg:min-h-svh lg:grid-cols-2">
         <div className="acilan-kumas relative aspect-4/3 overflow-clip bg-krem lg:aspect-auto">
-          <Image src={storePhoto} alt="Koreli Çeyiz mağazasının köşe cephesi ve tabelası" fill sizes="(min-width: 1024px) 50vw, 100vw" className="kayan-foto object-cover" placeholder="blur" />
+          <Image src={storePhoto} alt="Koreli Çeyiz mağazasının köşe cephesi, tabelası ve vitrinleri" fill sizes="(min-width: 1024px) 50vw, 100vw" className="kayan-foto object-cover object-[50%_82%]" placeholder="blur" />
         </div>
         <div className="flex flex-col justify-center px-[clamp(1.25rem,6vw,6rem)] py-16 lg:py-24">
           <h2 className="baslik max-w-[12ch]">Dokunmadan karar vermeyin</h2>
