@@ -218,6 +218,16 @@ test("marka ayrı girilir, sonraki üründe listeden seçilir; sitede markaya g�
   await expect(list).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
+  // Koleksiyonlar iki sayfada da çok ürünlüden aza dizilir.
+  for (const path of ["/koleksiyonlar", "/"]) {
+    await page.goto(path);
+    const links = page.locator('main a[href^="/kategori/"]').filter({ visible: true });
+    await expect(links.first()).toHaveAttribute("href", "/kategori/havlular");
+    const counts = (await links.allTextContents()).map((text) => Number(text.match(/(\d+) ürün/)?.[1]));
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+  }
+
   // Ürün sayfasından markanın sayfasına gidilir.
   await page.goto("/urun/ozdilek-banyo-havlusu");
   await expect(page).toHaveTitle(/^Özdilek Banyo havlusu/);

@@ -40,7 +40,7 @@ export function CategoryForm({ id, initial, fallback }: { id: number | null; ini
         <Field label="Kategori adı" error={errors.name}>
           <input className="alan" value={values.name} onChange={(event) => set("name", event.target.value)} onBlur={() => values.name.trim() && set("name", tidyName)} aria-invalid={!!errors.name} />
         </Field>
-        <Field label="Sıra" error={errors.sortOrder} hint="Küçük olan önde.">
+        <Field label="Sıra" error={errors.sortOrder} hint="Sitede çok ürünlü kategori önde durur. Ürün sayısı eşitse sırası küçük olan öne geçer.">
           <input className="alan" inputMode="numeric" value={String(values.sortOrder)} onChange={(event) => set("sortOrder", event.target.value)} aria-invalid={!!errors.sortOrder} />
         </Field>
       </div>

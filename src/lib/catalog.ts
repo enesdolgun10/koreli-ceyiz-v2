@@ -57,10 +57,10 @@ async function getCatalog() {
   return { categories: categories.data, products: products.data.filter((p) => visible.has(p.category_id)) };
 }
 
-/** İçinde ürün olan koleksiyonlar. Kapak yoksa ilk ürünün fotoğrafı kullanılır. */
+/** İçinde ürün olan koleksiyonlar, çok ürünlüden aza. Sayı eşitse paneldeki sıra geçerlidir. Kapak yoksa ilk ürünün fotoğrafı kullanılır. */
 export async function getCollections(): Promise<Collection[]> {
   const { categories, products } = await getCatalog();
-  return categories.flatMap((c) => {
+  const collections = categories.flatMap((c) => {
     const own = products.filter((p) => p.category_id === c.id);
     if (own.length === 0) return [];
     return {
@@ -72,6 +72,7 @@ export async function getCollections(): Promise<Collection[]> {
       count: own.length,
     };
   });
+  return collections.sort((a, b) => b.count - a.count);
 }
 
 /** Ürünü olmayan kategori de açılır: eski bağlantılar 404 vermesin. */

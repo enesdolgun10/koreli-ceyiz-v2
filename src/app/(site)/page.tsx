@@ -20,7 +20,7 @@ const HEADLINE = ["Bir ömür", "serilecek", "çeyizler"];
 
 export default async function HomePage() {
   const [collections, discounted, hours, shop] = await Promise.all([getCollections(), getDiscounted(), getStoreHours(), getShop()]);
-  const featured = [...collections].sort((a, b) => b.count - a.count).slice(0, SHELF_SIZE);
+  const featured = collections.slice(0, SHELF_SIZE);
 
   return (
     <>
