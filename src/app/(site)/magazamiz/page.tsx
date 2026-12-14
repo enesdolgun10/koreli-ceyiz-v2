@@ -3,7 +3,7 @@ import Image from "next/image";
 import facadePhoto from "@/assets/magaza-cephe.webp";
 import rugPhoto from "@/assets/magaza-hali.webp";
 import shelfPhoto from "@/assets/magaza-raf.webp";
-import signPhoto from "@/assets/magaza-tabela.webp";
+import sign from "@/assets/tabela.svg";
 import { JsonLd } from "@/components/json-ld";
 import { PageHeading } from "@/components/page-heading";
 import { getStoreHours } from "@/lib/catalog";
@@ -22,8 +22,9 @@ export default async function StorePage() {
     <>
       <JsonLd data={storeJsonLd(hours)} />
       <PageHeading crumbs={[{ name: "Mağazamız", href: "/magazamiz" }]} title="Balıkesir mağazamız" />
-      <div className="relative aspect-15/8 overflow-clip lg:aspect-auto lg:h-[min(70svh,44rem)] bg-krem">
-        <Image src={signPhoto} alt="Koreli Çeyiz mağazasının tabelası" fill sizes="100vw" className="kayan-foto object-cover" placeholder="blur" loading="eager" />
+      {/* Çizim kendi oranını korur, bantları iki yana ekran boyunca uzar. */}
+      <div className="relative aspect-83/35 max-h-[min(62svh,40rem)] w-full overflow-clip">
+        <Image src={sign} alt="Koreli Çeyiz mağazasının tabelası" fill unoptimized loading="eager" />
       </div>
       <div className="sayfa grid gap-14 py-16 lg:grid-cols-2 lg:gap-24 lg:py-28">
         <div>
